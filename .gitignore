@@ -1,0 +1,21 @@
+# Local exports and spreadsheets
+*.csv
+*.parquet
+*.xlsx
+*.xls
+exports/
+
+# Credentials and local configuration
+.aws/
+.env
+.env.*
+*.pem
+*.key
+
+# Python and editor files
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.vscode/
+desktop.ini

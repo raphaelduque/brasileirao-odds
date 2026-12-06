@@ -1,0 +1,290 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Brasileirão Série A odds lake with validated CSV snapshots, Parquet and Athena analytics.
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    must:
+      - Deploy in the selected Region of the AWS project.
+      - Enable the weekly schedule after verifying the initial Athena queries.
+Parameters:
+  ScriptKey:
+    Type: String
+    Default: ''
+    Description: S3 key of the versioned Glue script. An empty key deploys storage first.
+  WeeklySchedule:
+    Type: String
+    Default: DISABLED
+    AllowedValues: [DISABLED, ENABLED]
+Conditions:
+  HasScript: !Not [!Equals [!Ref ScriptKey, '']]
+Resources:
+  DataBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Keeps reproducible originals, validated data, job code and private query outputs.
+        must: [Keep public access blocked and retain the audit history.]
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireAthenaResults
+            Status: Enabled
+            Prefix: athena/
+            ExpirationInDays: 30
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 30
+  DataBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Enforces encrypted transport for lake access.
+        must: [Deny all non-TLS S3 requests.]
+    Properties:
+      Bucket: !Ref DataBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt DataBucket.Arn, !Sub '${DataBucket.Arn}/*']
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+  Catalog:
+    Type: AWS::Glue::Database
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Registers the match table and analytical views for SQL consumers.
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseInput:
+        Name: !Join ['_', !Split ['-', !Ref AWS::StackName]]
+        Description: Brasileirão odds data and analytics.
+  MatchTable:
+    Type: AWS::Glue::Table
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Explicit schema for one row per fixture with the market average closing three-way odds.
+        must: [The ingestion job publishes its validated Parquet to silver/matches/.]
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseName: !Ref Catalog
+      TableInput:
+        Name: matches
+        TableType: EXTERNAL_TABLE
+        Parameters:
+          classification: parquet
+        StorageDescriptor:
+          Location: !Sub 's3://${DataBucket}/silver/matches/'
+          InputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat
+          SerdeInfo:
+            SerializationLibrary: org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe
+          Columns:
+            - {Name: season, Type: bigint}
+            - {Name: match_date, Type: date}
+            - {Name: home_team, Type: string}
+            - {Name: away_team, Type: string}
+            - {Name: home_goals, Type: bigint}
+            - {Name: away_goals, Type: bigint}
+            - {Name: result, Type: string}
+            - {Name: odd_home, Type: double}
+            - {Name: odd_draw, Type: double}
+            - {Name: odd_away, Type: double}
+        PartitionKeys: []
+  Athena:
+    Type: AWS::Athena::WorkGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Isolates project queries, scan limits and the private results prefix.
+    Properties:
+      Name: !Ref AWS::StackName
+      State: ENABLED
+      WorkGroupConfiguration:
+        BytesScannedCutoffPerQuery: 10485760
+        EnforceWorkGroupConfiguration: true
+        PublishCloudWatchMetricsEnabled: true
+        ResultConfiguration:
+          OutputLocation: !Sub 's3://${DataBucket}/athena/'
+          EncryptionConfiguration:
+            EncryptionOption: SSE_S3
+  IngestRole:
+    Type: AWS::IAM::Role
+    Condition: HasScript
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Grants the Glue runtime access to its script, snapshots and job logs.
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: glue.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: Ingest
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:ListBucket, s3:GetBucketLocation]
+                Resource: !GetAtt DataBucket.Arn
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub '${DataBucket.Arn}/${ScriptKey}'
+                  - !Sub '${DataBucket.Arn}/silver/matches/*'
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource:
+                  - !Sub '${DataBucket.Arn}/raw/football-data/*'
+                  - !Sub '${DataBucket.Arn}/silver/matches/*'
+                  - !Sub '${DataBucket.Arn}/quality/*'
+              - Effect: Allow
+                Action: [logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents]
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws-glue/python-jobs/*'
+  IngestJob:
+    Type: AWS::Glue::Job
+    Condition: HasScript
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Processes the public fixture CSV in a single Python process at the expected volume.
+        must: [Keep concurrent runs at one to serialize publication of the final Parquet object.]
+    Properties:
+      Name: !Sub '${AWS::StackName}-ingest'
+      Role: !GetAtt IngestRole.Arn
+      Command:
+        Name: pythonshell
+        PythonVersion: '3.9'
+        ScriptLocation: !Sub 's3://${DataBucket}/${ScriptKey}'
+      DefaultArguments:
+        '--bucket': !Ref DataBucket
+        '--library-set': analytics
+      ExecutionProperty:
+        MaxConcurrentRuns: 1
+      MaxCapacity: 0.0625
+      MaxRetries: 0
+      Timeout: 10
+  WorkflowRole:
+    Type: AWS::IAM::Role
+    Condition: HasScript
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Starts and monitors the single ingestion job.
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: states.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnEquals:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:stateMachine:${AWS::StackName}'
+      Policies:
+        - PolicyName: RunIngest
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [glue:StartJobRun, glue:GetJobRun, glue:GetJobRuns, glue:BatchStopJobRun]
+                Resource: !Sub 'arn:${AWS::Partition}:glue:${AWS::Region}:${AWS::AccountId}:job/${IngestJob}'
+  Workflow:
+    Type: AWS::StepFunctions::StateMachine
+    Condition: HasScript
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Tracks the history and final status of each scheduled or manual run.
+    Properties:
+      StateMachineName: !Ref AWS::StackName
+      StateMachineType: STANDARD
+      RoleArn: !GetAtt WorkflowRole.Arn
+      Definition:
+        StartAt: Ingest
+        TimeoutSeconds: 1000
+        States:
+          Ingest:
+            Type: Task
+            Resource: !Sub 'arn:${AWS::Partition}:states:::glue:startJobRun.sync'
+            Parameters:
+              JobName: !Ref IngestJob
+            End: true
+  ScheduleRole:
+    Type: AWS::IAM::Role
+    Condition: HasScript
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Allows the scheduler to start this workflow.
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnEquals:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule-group/default'
+      Policies:
+        - PolicyName: StartWorkflow
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: states:StartExecution
+                Resource: !Ref Workflow
+  Schedule:
+    Type: AWS::Scheduler::Schedule
+    Condition: HasScript
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Updates the retrospectively published closing prices once a week.
+    Properties:
+      Name: !Ref AWS::StackName
+      ScheduleExpression: cron(0 9 ? * TUE *)
+      ScheduleExpressionTimezone: America/Sao_Paulo
+      State: !Ref WeeklySchedule
+      FlexibleTimeWindow:
+        Mode: 'OFF'
+      Target:
+        Arn: !Ref Workflow
+        RoleArn: !GetAtt ScheduleRole.Arn
+        RetryPolicy:
+          MaximumEventAgeInSeconds: 3600
+          MaximumRetryAttempts: 2
+Outputs:
+  Bucket:
+    Value: !Ref DataBucket
+  Database:
+    Value: !Ref Catalog
+  WorkGroup:
+    Value: !Ref Athena
+  WorkflowArn:
+    Condition: HasScript
+    Value: !Ref Workflow
