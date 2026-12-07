@@ -55,7 +55,7 @@ O repositório guarda código, documentação e os extratos usados pelo site. O 
 
 ## Explorador no GitHub Pages
 
-A pasta `docs/` contém o site. O navegador lê o JSON da temporada selecionada e calcula os rankings pelo saldo de vitórias, seguindo as mesmas regras das views do Athena. Os filtros de mando e clube funcionam no navegador. Os detalhes mostram as odds médias de fechamento, os placares, as probabilidades ajustadas e a contribuição de cada jogo para o saldo.
+A pasta `docs/` contém o site. O navegador lê o JSON da temporada selecionada e calcula os rankings pelo saldo de vitórias, seguindo as mesmas regras das views do Athena. Os filtros de mando e clube funcionam no navegador. Os detalhes mostram as odds médias de fechamento, os placares, as probabilidades ajustadas e um índice de surpresa de 0 a 100. O índice é `100 × (1 − probabilidade ajustada do resultado ocorrido)`, considerando vitória, empate ou derrota.
 
 Para atualizar o recorte publicado, execute os comandos na raiz do repositório. O exportador reutiliza as validações do pipeline e aceita um CSV salvo com `--input BRA.csv` para reproduzir um recorte anterior.
 

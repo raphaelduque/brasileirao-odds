@@ -76,14 +76,31 @@ tbody tr:hover, .selected { background: #f0f6ee; }
 .negative { --shade: #f9e8e5; color: var(--red); }
 .detail { scroll-margin-top: 1rem; }
 .detail-heading { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
+.detail-heading h2 span { display: block; margin-top: .25rem; font-size: 1rem; color: var(--green); }
 #close-details { cursor: pointer; font-size: .85rem; }
 .match-filter { width: fit-content; max-width: 100%; margin-top: .85rem; }
 .match-filter select { max-width: 100%; }
+#match-order { margin-top: .45rem; }
 .match-count { margin: 0 1.15rem .7rem; }
+.surprise-index { font-weight: 750; color: var(--green); }
+.surprise-index small { display: block; margin-top: .1rem; font-weight: 400; color: var(--muted); }
 .method { margin: 1.4rem 0; color: var(--muted); line-height: 1.6; }
 .method summary { cursor: pointer; font-weight: 700; color: var(--dark); }
 footer { padding: 0 0 2rem; }
 footer a { color: var(--green); }
+
+@media (min-width: 68rem) {
+  main.wrap:has(.has-details) { width: min(100% - 2rem, 96rem); }
+  .detail-grid.has-details {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+    gap: 1rem;
+  }
+  .has-details table { min-width: 0; }
+  .has-details th, .has-details td { padding-inline: .5rem; }
+  .has-details .detail td:nth-child(2) { white-space: normal; }
+}
 
 @media (max-width: 38rem) {
   .wrap { width: min(100% - 1.25rem, 64rem); }

@@ -11,6 +11,9 @@ const ranking = document.querySelector('#ranking');
 const rankingRows = document.querySelector('#ranking-rows');
 const details = document.querySelector('#details');
 const clubName = document.querySelector('#club-name');
+const detailTitle = document.querySelector('#detail-title');
+const detailGrid = document.querySelector('#detail-grid');
+const matchOrder = document.querySelector('#match-order');
 const matchRows = document.querySelector('#match-rows');
 const url = new URL(window.location.href);
 const cache = new Map();
@@ -28,8 +31,10 @@ const signed = new Intl.NumberFormat('pt-BR', {
   minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero',
 });
 const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2 });
+const indexFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 const mode = () => controls.modes.find(input => input.checked).value;
 const balanceLabel = value => signed.format(Math.round(value * 100) / 100);
+const defaultMatchFilter = () => mode() === 'decepcoes' ? 'nonwins' : 'wins';
 
 function setOption(select, value) {
   if ([...select.options].some(option => option.value === value)) select.value = value;
@@ -53,11 +58,14 @@ function cell(row, text, tag = 'td') {
 
 function renderDetails(games, club) {
   details.hidden = !club;
+  detailGrid.classList.toggle('has-details', Boolean(club));
   if (!club) return;
   clubName.textContent = names(club.name);
   document.querySelector('#club-summary').textContent =
     `${club.wins} vitórias em ${club.games} jogos · ${decimal.format(club.expected)} esperadas · saldo ${balanceLabel(club.balance)}`;
-  const matches = selectMatches(games, controls.matchFilter.value, mode());
+  const filter = controls.matchFilter.value;
+  const matches = selectMatches(games, filter);
+  matchOrder.hidden = filter !== 'wins';
   document.querySelector('#match-count').textContent = matches.length === 0
     ? 'Nenhuma partida atende a este filtro.'
     : `${matches.length} de ${club.games} partidas`;
@@ -70,7 +78,11 @@ function renderDetails(games, club) {
     cell(row, game.venue === 'casa' ? 'Casa' : 'Fora');
     cell(row, decimal.format(game.odd));
     cell(row, percent.format(game.probability));
-    cell(row, balanceLabel(game.impact)).className = game.impact > 0 ? 'positive' : 'negative';
+    const index = cell(row, indexFormat.format(game.surpriseIndex));
+    index.className = 'surprise-index';
+    const resultChance = document.createElement('small');
+    resultChance.textContent = `${percent.format(game.resultProbability)} de chance`;
+    index.append(resultChance);
     matchRows.append(row);
   }
 }
@@ -101,7 +113,7 @@ function render(focus = false) {
     button.setAttribute('aria-controls', 'details');
     button.addEventListener('click', () => {
       state.club = club.name;
-      controls.matchFilter.value = 'impact';
+      controls.matchFilter.value = defaultMatchFilter();
       render(true);
     });
     heading.append(button);
@@ -117,8 +129,8 @@ function render(focus = false) {
   renderDetails(games.filter(game => game.team === state.club), selected);
   syncAddress();
   if (focus && selected) {
-    clubName.focus({ preventScroll: true });
-    details.scrollIntoView({ block: 'start' });
+    detailTitle.focus({ preventScroll: true });
+    detailTitle.scrollIntoView({ block: 'nearest' });
   }
 }
 
@@ -134,6 +146,7 @@ async function loadSeason() {
   state.games = null;
   ranking.hidden = true;
   details.hidden = true;
+  detailGrid.classList.remove('has-details');
   status.textContent = `Carregando ${season}…`;
   try {
     if (!cache.has(season)) cache.set(season, teamGames(await loadJson(season)));
@@ -150,6 +163,7 @@ async function start() {
   setOption(controls.venue, url.searchParams.get('mando'));
   const initialMode = controls.modes.find(input => input.value === url.searchParams.get('ranking'));
   if (initialMode) initialMode.checked = true;
+  controls.matchFilter.value = defaultMatchFilter();
   try {
     const seasons = await loadJson('seasons');
     if (!seasons.length) {
@@ -167,7 +181,12 @@ async function start() {
 
 controls.season.addEventListener('change', loadSeason);
 controls.venue.addEventListener('change', () => render());
-for (const input of controls.modes) input.addEventListener('change', () => render());
+for (const input of controls.modes) input.addEventListener('change', () => {
+  if (['wins', 'nonwins'].includes(controls.matchFilter.value)) {
+    controls.matchFilter.value = defaultMatchFilter();
+  }
+  render();
+});
 controls.matchFilter.addEventListener('change', () => render());
 document.querySelector('#close-details').addEventListener('click', () => {
   const club = state.club;

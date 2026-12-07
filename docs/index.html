@@ -37,52 +37,57 @@
     </div>
 
     <p id="status" role="status">Carregando temporadas…</p>
-    <section id="ranking" class="panel" aria-labelledby="ranking-title" hidden>
-      <div class="panel-heading">
-        <h2 id="ranking-title">Ranking de surpresas</h2>
-        <p>Saldo de vitórias frente à expectativa. Selecione um clube para ver suas partidas.</p>
-      </div>
-      <div class="scroll-table" tabindex="0" role="region" aria-label="Tabela de classificação">
-        <table>
-          <thead>
-            <tr><th scope="col">Pos.</th><th scope="col">Clube</th><th scope="col">Jogos</th><th scope="col">Vitórias</th><th scope="col">Esperadas</th><th scope="col">Saldo</th></tr>
-          </thead>
-          <tbody id="ranking-rows"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section id="details" class="panel detail" aria-labelledby="club-name" hidden>
-      <div class="panel-heading">
-        <div class="detail-heading">
-          <h2 id="club-name" tabindex="-1"></h2>
-          <button id="close-details" type="button">Fechar detalhes</button>
+    <div id="detail-grid" class="detail-grid">
+      <section id="ranking" class="panel" aria-labelledby="ranking-title" hidden>
+        <div class="panel-heading">
+          <h2 id="ranking-title">Ranking de surpresas</h2>
+          <p>Saldo de vitórias frente à expectativa. Selecione um clube para ver suas partidas.</p>
         </div>
-        <p id="club-summary"></p>
-        <label class="match-filter">Mostrar
-          <select id="match-filter">
-            <option value="impact">Jogos que explicam este saldo</option>
-            <option value="upsets">Zebras (vitória com chance abaixo de 25%)</option>
-            <option value="stumbles">Tropeços do favorito</option>
-            <option value="all">Todos os jogos</option>
-          </select>
-        </label>
-      </div>
-      <p id="match-count" class="match-count" role="status"></p>
-      <div class="scroll-table" tabindex="0" role="region" aria-label="Partidas do clube">
-        <table>
-          <thead>
-            <tr><th scope="col">Data</th><th scope="col">Partida</th><th scope="col">Mando</th><th scope="col">Odd do clube</th><th scope="col">Chance de vitória</th><th scope="col">Impacto</th></tr>
-          </thead>
-          <tbody id="match-rows"></tbody>
-        </table>
-      </div>
-    </section>
+        <div class="scroll-table" tabindex="0" role="region" aria-label="Tabela de classificação">
+          <table>
+            <thead>
+              <tr><th scope="col">Pos.</th><th scope="col">Clube</th><th scope="col">Jogos</th><th scope="col">Vitórias</th><th scope="col">Esperadas</th><th scope="col">Saldo</th></tr>
+            </thead>
+            <tbody id="ranking-rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="details" class="panel detail" aria-labelledby="detail-title" hidden>
+        <div class="panel-heading">
+          <div class="detail-heading">
+            <h2 id="detail-title" tabindex="-1">Detalhamento <span id="club-name"></span></h2>
+            <button id="close-details" type="button">Fechar</button>
+          </div>
+          <p id="club-summary"></p>
+          <label class="match-filter">Mostrar
+            <select id="match-filter" aria-describedby="match-order">
+              <option value="wins">Análise das vitórias</option>
+              <option value="nonwins">Empates e derrotas</option>
+              <option value="upsets">Zebras (vitória com chance abaixo de 25%)</option>
+              <option value="stumbles">Tropeços do favorito</option>
+              <option value="all">Todos os jogos</option>
+            </select>
+          </label>
+          <p id="match-order">Da vitória mais surpreendente à menos surpreendente.</p>
+        </div>
+        <p id="match-count" class="match-count" role="status"></p>
+        <div class="scroll-table" tabindex="0" role="region" aria-label="Partidas do clube">
+          <table>
+            <thead>
+              <tr><th scope="col">Data</th><th scope="col">Partida</th><th scope="col">Mando</th><th scope="col">Odd do clube</th><th scope="col">Chance de vitória</th><th scope="col">Índice de surpresa<br><small>0 a 100</small></th></tr>
+            </thead>
+            <tbody id="match-rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
 
     <details class="method">
       <summary>Como os índices são calculados?</summary>
       <p>O saldo de vitórias é o total de vitórias menos a soma das probabilidades ajustadas de vitória. Cada jogo contribui com <strong>1 − probabilidade</strong> se o clube venceu e <strong>−probabilidade</strong> se empatou ou perdeu. Surpresas ordenam do maior para o menor saldo. Decepções ordenam no sentido inverso.</p>
       <p>Para ajustar a margem, dividimos o inverso da odd de vitória pela soma dos inversos das três odds. Uma zebra é uma vitória com probabilidade ajustada abaixo de 25%. Um tropeço é um empate ou derrota quando a probabilidade ajustada de vitória era maior que 50%.</p>
+      <p>O índice de surpresa de uma partida é <strong>100 × (1 − probabilidade ajustada do resultado ocorrido)</strong>. Ele considera vitória, empate ou derrota, sem distinguir placares exatos. Quanto mais improvável o desfecho, maior o índice.</p>
     </details>
   </main>
 

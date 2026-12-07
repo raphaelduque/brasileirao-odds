@@ -3,15 +3,19 @@ export function teamGames(fixtures) {
     const implied = fixture.odds.map(odd => 1 / odd);
     const total = implied.reduce((sum, probability) => sum + probability, 0);
     const [homeGoals, awayGoals] = fixture.score;
+    const resultIndex = homeGoals === awayGoals ? 1 : homeGoals > awayGoals ? 0 : 2;
+    const resultProbability = implied[resultIndex] / total;
     return [
-      [fixture.home, 'casa', 0, homeGoals > awayGoals],
-      [fixture.away, 'fora', 2, awayGoals > homeGoals],
-    ].map(([team, venue, index, won]) => {
+      [fixture.home, 'casa', 0],
+      [fixture.away, 'fora', 2],
+    ].map(([team, venue, index]) => {
+      const won = index === resultIndex;
       const probability = implied[index] / total;
       return {
-        fixture, team, venue, won, probability,
+        fixture, team, venue, won, probability, resultProbability,
         odd: fixture.odds[index],
         impact: Number(won) - probability,
+        surpriseIndex: 100 * (1 - resultProbability),
       };
     });
   });
@@ -42,17 +46,17 @@ export function buildRanking(games, mode) {
   });
 }
 
-export function selectMatches(games, filter, mode) {
+export function selectMatches(games, filter) {
   const tests = {
     all: () => true,
     upsets: game => game.won && game.probability < 0.25,
     stumbles: game => !game.won && game.probability > 0.50,
-    impact: game => mode === 'decepcoes' ? !game.won : game.won,
+    wins: game => game.won,
+    nonwins: game => !game.won,
   };
   const matches = games.filter(tests[filter]);
   if (filter === 'all') {
-    return matches.sort((a, b) => b.fixture.date.localeCompare(a.fixture.date));
+    return matches.sort((a, b) => a.fixture.date.localeCompare(b.fixture.date));
   }
-  const direction = filter === 'stumbles' || (filter === 'impact' && mode === 'decepcoes') ? 1 : -1;
-  return matches.sort((a, b) => direction * (a.impact - b.impact));
+  return matches.sort((a, b) => b.surpriseIndex - a.surpriseIndex || a.fixture.date.localeCompare(b.fixture.date));
 }
