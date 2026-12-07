@@ -74,7 +74,8 @@ function renderDetails(games, club) {
     const { date, home, away, score } = game.fixture;
     const row = document.createElement('tr');
     row.className = game.won ? 'match-win' : 'match-nonwin';
-    row.style.setProperty('--surprise-strength', `${game.surpriseIndex}%`);
+    const colorStrength = 100 * (game.surpriseIndex / 100) ** 3;
+    row.style.setProperty('--surprise-strength', `${colorStrength}%`);
     cell(row, date.split('-').slice(1).reverse().join('/'));
     cell(row, `${names(home)} ${score[0]} × ${score[1]} ${names(away)}`);
     cell(row, game.venue === 'casa' ? 'Casa' : 'Fora');

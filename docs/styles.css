@@ -84,14 +84,14 @@ tbody tr:hover, .selected { background: #f0f6ee; }
 .match-filter select { max-width: 100%; }
 #match-order { margin-top: .45rem; }
 .match-count { margin: 0 1.15rem .7rem; }
-.surprise-index { font-weight: 750; color: #164830; }
-.surprise-index small { display: block; margin-top: .1rem; font-weight: 400; color: #33483e; white-space: normal; }
-.match-win { --match-color: #97c9a4; }
-.match-nonwin { --match-color: #e4a39c; }
+.surprise-index { font-weight: 750; color: #12291d; }
+.surprise-index small { display: block; margin-top: .1rem; font-weight: 400; color: #152820; white-space: normal; }
+.match-win { --match-color: #58a673; }
+.match-nonwin { --match-color: #de7a70; }
 #match-rows tr {
   background: color-mix(in srgb, white, var(--match-color) var(--surprise-strength));
 }
-.match-nonwin .surprise-index { color: #702c28; }
+.match-nonwin .surprise-index { color: #3e1816; }
 .method { margin: 1.4rem 0; color: var(--muted); line-height: 1.6; }
 .method summary { cursor: pointer; font-weight: 700; color: var(--dark); }
 footer { padding: 0 0 2rem; }
