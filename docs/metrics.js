@@ -47,7 +47,20 @@ export function buildRanking(games, mode) {
 }
 
 const isStumble = game => !game.won && game.probability > 0.50;
-const bySurprise = (a, b) => b.surpriseIndex - a.surpriseIndex || a.fixture.date.localeCompare(b.fixture.date);
+const byDate = (a, b) => a.fixture.date.localeCompare(b.fixture.date);
+const bySurprise = (a, b) => b.surpriseIndex - a.surpriseIndex || byDate(a, b);
+
+export function buildTimeline(games, venue) {
+  const ordered = [...games].sort(byDate);
+  const points = [];
+  let balance = 0;
+  for (const [index, game] of ordered.entries()) {
+    if (venue !== 'geral' && game.venue !== venue) continue;
+    balance += game.impact;
+    points.push({ game, number: index + 1, balance });
+  }
+  return { points, totalGames: ordered.length };
+}
 
 export function topSurprises(games) {
   const fixtures = new Map();
@@ -68,7 +81,7 @@ export function selectMatches(games, filter) {
   };
   const matches = games.filter(tests[filter]);
   if (filter === 'all') {
-    return matches.sort((a, b) => a.fixture.date.localeCompare(b.fixture.date));
+    return matches.sort(byDate);
   }
   return matches.sort(bySurprise);
 }

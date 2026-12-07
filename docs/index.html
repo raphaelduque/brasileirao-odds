@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Compare os clubes do Brasileirão com as odds de fechamento e explore os jogos que explicam os rankings.">
   <title>Brasileirão Odds · Surpresas e decepções</title>
-  <link rel="stylesheet" href="./styles.css?v=manchete">
-  <script type="module" src="./app.js?v=manchete"></script>
+  <link rel="stylesheet" href="./styles.css?v=tempo">
+  <script type="module" src="./app.js?v=tempo"></script>
 </head>
 <body>
   <header class="masthead">
@@ -86,12 +86,13 @@
               <option value="upsets">Zebras (vitória com chance abaixo de 25%)</option>
               <option value="stumbles">Tropeços do favorito</option>
               <option value="all">Todos os jogos</option>
+              <option value="timeline">Linha do Tempo</option>
             </select>
           </label>
           <p id="match-order">Da vitória mais surpreendente à menos surpreendente.</p>
         </div>
         <p id="match-count" class="match-count" role="status"></p>
-        <div class="scroll-table" tabindex="0" role="region" aria-label="Partidas do clube">
+        <div id="match-table" class="scroll-table" tabindex="0" role="region" aria-label="Partidas do clube">
           <table>
             <thead>
               <tr><th scope="col" class="match-extra">Data</th><th scope="col" class="fixture">Partida</th><th scope="col" class="match-extra">Mando</th><th scope="col" class="match-extra">Odd do clube</th><th scope="col" class="index-heading">Índice de surpresa<br><small>0 a 100</small></th></tr>
@@ -99,6 +100,20 @@
             <tbody id="match-rows"></tbody>
           </table>
         </div>
+        <section id="team-timeline" class="timeline" aria-labelledby="timeline-title" hidden>
+          <h3 id="timeline-title">Saldo acumulado de vitórias</h3>
+          <p id="timeline-help">Passe o mouse, toque no gráfico ou use as setas do teclado para ver cada partida.</p>
+          <div class="timeline-plot" tabindex="0" role="group" aria-label="Evolução do saldo de vitórias" aria-describedby="timeline-help">
+            <svg aria-hidden="true"></svg>
+            <div class="timeline-tooltip" aria-hidden="true" hidden>
+              <strong></strong>
+              <span></span>
+              <span></span>
+              <span></span>
+            </div>
+          </div>
+          <p class="visually-hidden" aria-live="polite"></p>
+        </section>
       </section>
     </div>
 

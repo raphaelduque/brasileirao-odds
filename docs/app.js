@@ -1,4 +1,5 @@
-import { buildRanking, selectMatches, teamGames, topSurprises } from './metrics.js?v=destaques';
+import { buildRanking, buildTimeline, selectMatches, teamGames, topSurprises } from './metrics.js?v=tempo';
+import { createTimeline } from './timeline.js?v=tempo';
 
 const controls = {
   season: document.querySelector('#season'),
@@ -20,6 +21,9 @@ const highlights = document.querySelector('#highlights');
 const highlightRows = document.querySelector('#highlight-rows');
 const matchOrder = document.querySelector('#match-order');
 const matchRows = document.querySelector('#match-rows');
+const matchTable = document.querySelector('#match-table');
+const matchCount = document.querySelector('#match-count');
+const timelinePanel = document.querySelector('#team-timeline');
 const url = new URL(window.location.href);
 const cache = new Map();
 const state = { club: url.searchParams.get('clube'), games: null, request: 0, rankScroll: null };
@@ -42,6 +46,17 @@ const fullSeasonMatches = 380;
 const mode = () => controls.modes.find(input => input.checked).value;
 const balanceLabel = value => signed.format(Math.round(value * 100) / 100);
 const defaultMatchFilter = () => mode() === 'decepcoes' ? 'nonwins' : 'wins';
+
+function fixtureLabel({ home, away, score }) {
+  return `${names(home)} ${score[0]} × ${score[1]} ${names(away)}`;
+}
+
+const showTimeline = createTimeline(timelinePanel, ({ game, number, balance }) => [
+  `Jogo ${number} · ${fixtureLabel(game.fixture)}`,
+  `${game.fixture.date.split('-').slice(1).reverse().join('/')} · ${game.venue === 'casa' ? 'Casa' : 'Fora'} · Odd ${decimal.format(game.odd)}`,
+  `Saldo acumulado ${balanceLabel(balance)}`,
+  `Índice de surpresa ${indexFormat.format(game.surpriseIndex)}/100`,
+]);
 
 function setOption(select, value) {
   if ([...select.options].some(option => option.value === value)) select.value = value;
@@ -133,7 +148,7 @@ function renderEditorial(clubs, venue) {
 }
 
 function matchRow(game, label, showWinChance = false) {
-  const { date, home, away, score } = game.fixture;
+  const { date, score } = game.fixture;
   const row = document.createElement('tr');
   row.className = game.won ? 'match-win' : 'match-nonwin';
   const colorStrength = 100 * (game.surpriseIndex / 100) ** 3;
@@ -141,7 +156,7 @@ function matchRow(game, label, showWinChance = false) {
   const matchDate = date.split('-').slice(1).reverse().join('/');
   const odd = decimal.format(game.odd);
   cell(row, matchDate).className = 'match-extra';
-  const fixture = cell(row, `${names(home)} ${score[0]} × ${score[1]} ${names(away)}`);
+  const fixture = cell(row, fixtureLabel(game.fixture));
   fixture.className = 'fixture';
   const matchMeta = document.createElement('small');
   matchMeta.className = 'match-meta';
@@ -181,9 +196,18 @@ function renderDetails(games, club) {
   document.querySelector('#club-summary').textContent =
     `${club.wins} vitórias em ${club.games} jogos · ${decimal.format(club.expected)} esperadas · saldo ${balanceLabel(club.balance)}`;
   const filter = controls.matchFilter.value;
-  const matches = selectMatches(games, filter);
+  const venue = controls.venue.value;
+  const showGraph = filter === 'timeline';
+  timelinePanel.hidden = !showGraph;
+  matchTable.hidden = showGraph;
+  matchCount.hidden = showGraph;
   matchOrder.hidden = filter !== 'wins';
-  document.querySelector('#match-count').textContent = matches.length === 0
+  if (showGraph) {
+    showTimeline(buildTimeline(games, venue));
+    return;
+  }
+  const matches = selectMatches(venue === 'geral' ? games : games.filter(game => game.venue === venue), filter);
+  matchCount.textContent = matches.length === 0
     ? 'Nenhuma partida atende a este filtro.'
     : `${matches.length} de ${club.games} partidas`;
   matchRows.replaceChildren(...matches.map(game =>
@@ -244,7 +268,7 @@ function render(focus = false) {
       }
       if (compactView.matches) state.rankScroll = window.scrollY;
       state.club = club.name;
-      controls.matchFilter.value = defaultMatchFilter();
+      if (controls.matchFilter.value !== 'timeline') controls.matchFilter.value = defaultMatchFilter();
       render(true);
     });
     heading.append(button);
@@ -259,7 +283,7 @@ function render(focus = false) {
   ranking.hidden = false;
   details.hidden = !selected;
   highlights.hidden = Boolean(selected);
-  if (selected) renderDetails(games.filter(game => game.team === selected.name), selected);
+  if (selected) renderDetails(state.games.filter(game => game.team === selected.name), selected);
   else renderHighlights(games);
   syncAddress();
   if (focus && selected) {
