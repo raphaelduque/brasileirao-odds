@@ -46,11 +46,23 @@ export function buildRanking(games, mode) {
   });
 }
 
+const isStumble = game => !game.won && game.probability > 0.50;
+const bySurprise = (a, b) => b.surpriseIndex - a.surpriseIndex || a.fixture.date.localeCompare(b.fixture.date);
+
+export function topSurprises(games) {
+  const fixtures = new Map();
+  for (const game of games) {
+    if (!game.won && !isStumble(game)) continue;
+    if (!fixtures.has(game.fixture) || game.won) fixtures.set(game.fixture, game);
+  }
+  return [...fixtures.values()].sort(bySurprise).slice(0, 5);
+}
+
 export function selectMatches(games, filter) {
   const tests = {
     all: () => true,
     upsets: game => game.won && game.probability < 0.25,
-    stumbles: game => !game.won && game.probability > 0.50,
+    stumbles: isStumble,
     wins: game => game.won,
     nonwins: game => !game.won,
   };
@@ -58,5 +70,5 @@ export function selectMatches(games, filter) {
   if (filter === 'all') {
     return matches.sort((a, b) => a.fixture.date.localeCompare(b.fixture.date));
   }
-  return matches.sort((a, b) => b.surpriseIndex - a.surpriseIndex || a.fixture.date.localeCompare(b.fixture.date));
+  return matches.sort(bySurprise);
 }

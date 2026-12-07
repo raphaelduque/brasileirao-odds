@@ -57,6 +57,8 @@ O repositório guarda código, documentação e os extratos usados pelo site. O 
 
 A pasta `docs/` contém o site. O navegador lê o JSON da temporada selecionada e calcula os rankings pelo saldo de vitórias, seguindo as mesmas regras das views do Athena. Os filtros de mando e clube funcionam no navegador. Os detalhes mostram as odds médias de fechamento, os placares, as probabilidades ajustadas e um índice de surpresa de 0 a 100. O índice é `100 × (1 − probabilidade ajustada do resultado ocorrido)`, considerando vitória, empate ou derrota.
 
+Ao lado do ranking, o site mostra até cinco partidas com maior índice no recorte, considerando vitórias e tropeços de favoritos. Na visão geral, cada partida aparece uma vez. Quando a vitória de um clube coincide com o tropeço do outro, a tabela destaca o vencedor.
+
 Para atualizar o recorte publicado, execute os comandos na raiz do repositório. O exportador reutiliza as validações do pipeline e aceita um CSV salvo com `--input BRA.csv` para reproduzir um recorte anterior.
 
 ```powershell

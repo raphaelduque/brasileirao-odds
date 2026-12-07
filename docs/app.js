@@ -1,4 +1,4 @@
-import { buildRanking, selectMatches, teamGames } from './metrics.js';
+import { buildRanking, selectMatches, teamGames, topSurprises } from './metrics.js?v=destaques';
 
 const controls = {
   season: document.querySelector('#season'),
@@ -12,7 +12,8 @@ const rankingRows = document.querySelector('#ranking-rows');
 const details = document.querySelector('#details');
 const clubName = document.querySelector('#club-name');
 const detailTitle = document.querySelector('#detail-title');
-const detailGrid = document.querySelector('#detail-grid');
+const highlights = document.querySelector('#highlights');
+const highlightRows = document.querySelector('#highlight-rows');
 const matchOrder = document.querySelector('#match-order');
 const matchRows = document.querySelector('#match-rows');
 const url = new URL(window.location.href);
@@ -56,10 +57,40 @@ function cell(row, text, tag = 'td') {
   return node;
 }
 
+function matchRow(game, label, showWinChance = false) {
+  const { date, home, away, score } = game.fixture;
+  const row = document.createElement('tr');
+  row.className = game.won ? 'match-win' : 'match-nonwin';
+  const colorStrength = 100 * (game.surpriseIndex / 100) ** 3;
+  row.style.setProperty('--surprise-strength', `${colorStrength}%`);
+  cell(row, date.split('-').slice(1).reverse().join('/'));
+  cell(row, `${names(home)} ${score[0]} × ${score[1]} ${names(away)}`);
+  cell(row, label);
+  cell(row, decimal.format(game.odd));
+  const index = cell(row, indexFormat.format(game.surpriseIndex));
+  index.className = 'surprise-index';
+  const resultChance = document.createElement('small');
+  resultChance.textContent = showWinChance
+    ? `Chance de vitória era de ${percent.format(game.probability)}`
+    : `${percent.format(game.resultProbability)} de chance`;
+  index.append(resultChance);
+  return row;
+}
+
+function renderHighlights(games) {
+  const rows = topSurprises(games).map(game => {
+    const event = game.won ? 'Vitória' : 'Tropeço';
+    return matchRow(game, `${event} · ${names(game.team)}`, !game.won);
+  });
+  if (!rows.length) {
+    const row = document.createElement('tr');
+    cell(row, 'Ainda não há jogos elegíveis neste recorte.').colSpan = 5;
+    rows.push(row);
+  }
+  highlightRows.replaceChildren(...rows);
+}
+
 function renderDetails(games, club) {
-  details.hidden = !club;
-  detailGrid.classList.toggle('has-details', Boolean(club));
-  if (!club) return;
   clubName.textContent = names(club.name);
   document.querySelector('#club-summary').textContent =
     `${club.wins} vitórias em ${club.games} jogos · ${decimal.format(club.expected)} esperadas · saldo ${balanceLabel(club.balance)}`;
@@ -69,26 +100,16 @@ function renderDetails(games, club) {
   document.querySelector('#match-count').textContent = matches.length === 0
     ? 'Nenhuma partida atende a este filtro.'
     : `${matches.length} de ${club.games} partidas`;
-  matchRows.replaceChildren();
-  for (const game of matches) {
-    const { date, home, away, score } = game.fixture;
-    const row = document.createElement('tr');
-    row.className = game.won ? 'match-win' : 'match-nonwin';
-    const colorStrength = 100 * (game.surpriseIndex / 100) ** 3;
-    row.style.setProperty('--surprise-strength', `${colorStrength}%`);
-    cell(row, date.split('-').slice(1).reverse().join('/'));
-    cell(row, `${names(home)} ${score[0]} × ${score[1]} ${names(away)}`);
-    cell(row, game.venue === 'casa' ? 'Casa' : 'Fora');
-    cell(row, decimal.format(game.odd));
-    const index = cell(row, indexFormat.format(game.surpriseIndex));
-    index.className = 'surprise-index';
-    const resultChance = document.createElement('small');
-    resultChance.textContent = filter === 'stumbles'
-      ? `Chance de vitória era de ${percent.format(game.probability)}`
-      : `${percent.format(game.resultProbability)} de chance`;
-    index.append(resultChance);
-    matchRows.append(row);
-  }
+  matchRows.replaceChildren(...matches.map(game =>
+    matchRow(game, game.venue === 'casa' ? 'Casa' : 'Fora', filter === 'stumbles')
+  ));
+}
+
+function closeDetails() {
+  const club = state.club;
+  state.club = null;
+  render();
+  [...rankingRows.querySelectorAll('button')].find(button => button.dataset.team === club)?.focus();
 }
 
 function render(focus = false) {
@@ -113,10 +134,16 @@ function render(focus = false) {
     button.type = 'button';
     button.className = 'club';
     button.classList.toggle('negative', club.balance < 0);
+    button.dataset.team = club.name;
     button.textContent = names(club.name);
+    button.setAttribute('aria-label', `${active ? 'Fechar' : 'Ver'} jogos de ${names(club.name)}`);
     button.setAttribute('aria-expanded', String(active));
     button.setAttribute('aria-controls', 'details');
     button.addEventListener('click', () => {
+      if (active) {
+        closeDetails();
+        return;
+      }
       state.club = club.name;
       controls.matchFilter.value = defaultMatchFilter();
       render(true);
@@ -131,7 +158,10 @@ function render(focus = false) {
     rankingRows.append(row);
   }
   ranking.hidden = false;
-  renderDetails(games.filter(game => game.team === state.club), selected);
+  details.hidden = !selected;
+  highlights.hidden = Boolean(selected);
+  if (selected) renderDetails(games.filter(game => game.team === selected.name), selected);
+  else renderHighlights(games);
   syncAddress();
   if (focus && selected) {
     detailTitle.focus({ preventScroll: true });
@@ -151,7 +181,7 @@ async function loadSeason() {
   state.games = null;
   ranking.hidden = true;
   details.hidden = true;
-  detailGrid.classList.remove('has-details');
+  highlights.hidden = true;
   status.textContent = `Carregando ${season}…`;
   try {
     if (!cache.has(season)) cache.set(season, teamGames(await loadJson(season)));
@@ -193,11 +223,6 @@ for (const input of controls.modes) input.addEventListener('change', () => {
   render();
 });
 controls.matchFilter.addEventListener('change', () => render());
-document.querySelector('#close-details').addEventListener('click', () => {
-  const club = state.club;
-  state.club = null;
-  render();
-  [...rankingRows.querySelectorAll('button')].find(button => button.textContent === names(club))?.focus();
-});
+document.querySelector('#close-details').addEventListener('click', closeDetails);
 
 start();

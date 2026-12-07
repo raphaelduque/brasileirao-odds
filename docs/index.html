@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Compare os clubes do Brasileirão com as odds de fechamento e explore os jogos que explicam os rankings.">
   <title>Brasileirão Odds · Surpresas e decepções</title>
-  <link rel="stylesheet" href="./styles.css?v=contraste">
-  <script type="module" src="./app.js?v=contraste"></script>
+  <link rel="stylesheet" href="./styles.css?v=destaques">
+  <script type="module" src="./app.js?v=destaques"></script>
 </head>
 <body>
   <header class="masthead">
@@ -37,11 +37,11 @@
     </div>
 
     <p id="status" role="status">Carregando temporadas…</p>
-    <div id="detail-grid" class="detail-grid">
+    <div class="detail-grid">
       <section id="ranking" class="panel" aria-labelledby="ranking-title" hidden>
         <div class="panel-heading">
           <h2 id="ranking-title">Ranking de surpresas</h2>
-          <p>Saldo de vitórias frente à expectativa. Selecione um clube para ver suas partidas.</p>
+          <p>Saldo de vitórias frente à expectativa.</p>
         </div>
         <div class="scroll-table" tabindex="0" role="region" aria-label="Tabela de classificação">
           <table>
@@ -49,6 +49,21 @@
               <tr><th scope="col">Pos.</th><th scope="col">Clube</th><th scope="col">Jogos</th><th scope="col">Vitórias</th><th scope="col">Esperadas</th><th scope="col">Saldo</th></tr>
             </thead>
             <tbody id="ranking-rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="highlights" class="panel highlights" aria-labelledby="highlights-title" hidden>
+        <div class="panel-heading">
+          <h2 id="highlights-title">Jogos mais surpreendentes</h2>
+          <p>As cinco partidas com maior índice no recorte de temporada e mando.</p>
+        </div>
+        <div class="scroll-table" tabindex="0" role="region" aria-label="Partidas mais surpreendentes">
+          <table>
+            <thead>
+              <tr><th scope="col">Data</th><th scope="col">Partida</th><th scope="col">Destaque</th><th scope="col">Odd do clube</th><th scope="col">Índice de surpresa<br><small>0 a 100</small></th></tr>
+            </thead>
+            <tbody id="highlight-rows"></tbody>
           </table>
         </div>
       </section>
