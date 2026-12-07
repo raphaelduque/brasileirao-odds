@@ -7,6 +7,7 @@ const controls = {
   matchFilter: document.querySelector('#match-filter'),
 };
 const status = document.querySelector('#status');
+const editorialLead = document.querySelector('#editorial-lead');
 const ranking = document.querySelector('#ranking');
 const rankingRows = document.querySelector('#ranking-rows');
 const main = document.querySelector('main');
@@ -36,6 +37,8 @@ const signed = new Intl.NumberFormat('pt-BR', {
 });
 const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2 });
 const indexFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+const clubList = new Intl.ListFormat('pt-BR');
+const fullSeasonMatches = 380;
 const mode = () => controls.modes.find(input => input.checked).value;
 const balanceLabel = value => signed.format(Math.round(value * 100) / 100);
 const defaultMatchFilter = () => mode() === 'decepcoes' ? 'nonwins' : 'wins';
@@ -66,6 +69,67 @@ function cell(row, text, tag = 'td') {
   node.textContent = text;
   row.append(node);
   return node;
+}
+
+function appendEditorialClubs(clubs, startOfSentence = false) {
+  if (clubs.length > 3) {
+    editorialLead.append(`${clubs.length} clubes`);
+    return;
+  }
+  if (clubs.length === 1) {
+    const article = clubs[0].name === 'Chapecoense-SC' ? 'a' : 'o';
+    editorialLead.append(`${startOfSentence ? article.toUpperCase() : article} `);
+  }
+  const clubNames = clubs.map(club => names(club.name)).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  for (const part of clubList.formatToParts(clubNames)) {
+    if (part.type === 'element') {
+      const strong = document.createElement('strong');
+      strong.textContent = part.value;
+      editorialLead.append(strong);
+    } else {
+      editorialLead.append(part.value);
+    }
+  }
+}
+
+function renderEditorial(clubs, venue) {
+  const season = controls.season.value;
+  const scope = `${season}-${venue}`;
+  if (editorialLead.dataset.scope === scope) return;
+  editorialLead.dataset.scope = scope;
+  if (!clubs.length) {
+    editorialLead.textContent = 'Ainda não há partidas para analisar neste recorte.';
+    return;
+  }
+  const venueContext = { geral: '', casa: ', nos jogos em casa', fora: ', nos jogos fora de casa' };
+  const period = state.games.length / 2 === fullSeasonMatches
+    ? `Em ${season}`
+    : `Até aqui em ${season}`;
+  const max = Math.max(...clubs.map(club => club.balance));
+  const min = Math.min(...clubs.map(club => club.balance));
+  const surprises = max > 0 ? clubs.filter(club => club.balance === max) : [];
+  const disappointments = min < 0 ? clubs.filter(club => club.balance === min) : [];
+  editorialLead.textContent = `${period}${venueContext[venue]}, `;
+  if (surprises.length) {
+    appendEditorialClubs(surprises);
+    editorialLead.append(surprises.length === 1
+      ? ' foi quem mais superou as expectativas do mercado. '
+      : ' dividiram a liderança entre as surpresas do mercado. ');
+  } else {
+    editorialLead.append('nenhum clube ficou acima do esperado. ');
+  }
+  if (disappointments.length) {
+    appendEditorialClubs(disappointments, true);
+    if (disappointments.length === 1) {
+      editorialLead.append(surprises.length
+        ? ', porém, foi quem mais ficou devendo.'
+        : ' foi quem mais ficou devendo.');
+    } else {
+      editorialLead.append(' empataram entre os que mais ficaram devendo.');
+    }
+  } else {
+    editorialLead.append('Nenhum clube ficou abaixo do esperado.');
+  }
 }
 
 function matchRow(game, label, showWinChance = false) {
@@ -145,6 +209,7 @@ function render(focus = false) {
   const venue = controls.venue.value;
   const games = venue === 'geral' ? state.games : state.games.filter(game => game.venue === venue);
   const clubs = buildRanking(games, mode());
+  renderEditorial(clubs, venue);
   const selected = clubs.find(club => club.name === state.club);
   if (selected) setMobileView('detail');
   else if (state.club) {
@@ -217,6 +282,8 @@ async function loadSeason() {
   details.hidden = true;
   highlights.hidden = true;
   status.textContent = `Carregando ${season}…`;
+  delete editorialLead.dataset.scope;
+  editorialLead.textContent = 'Veja quais clubes ficaram acima ou abaixo das expectativas do mercado.';
   try {
     if (!cache.has(season)) cache.set(season, teamGames(await loadJson(season)));
     if (request !== state.request) return;
