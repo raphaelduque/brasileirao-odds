@@ -73,15 +73,18 @@ function renderDetails(games, club) {
   for (const game of matches) {
     const { date, home, away, score } = game.fixture;
     const row = document.createElement('tr');
+    row.className = game.won ? 'match-win' : 'match-nonwin';
+    row.style.setProperty('--surprise-strength', `${game.surpriseIndex}%`);
     cell(row, date.split('-').slice(1).reverse().join('/'));
     cell(row, `${names(home)} ${score[0]} × ${score[1]} ${names(away)}`);
     cell(row, game.venue === 'casa' ? 'Casa' : 'Fora');
     cell(row, decimal.format(game.odd));
-    cell(row, percent.format(game.probability));
     const index = cell(row, indexFormat.format(game.surpriseIndex));
     index.className = 'surprise-index';
     const resultChance = document.createElement('small');
-    resultChance.textContent = `${percent.format(game.resultProbability)} de chance`;
+    resultChance.textContent = filter === 'stumbles'
+      ? `Chance de vitória era de ${percent.format(game.probability)}`
+      : `${percent.format(game.resultProbability)} de chance`;
     index.append(resultChance);
     matchRows.append(row);
   }
@@ -108,6 +111,7 @@ function render(focus = false) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'club';
+    button.classList.toggle('negative', club.balance < 0);
     button.textContent = names(club.name);
     button.setAttribute('aria-expanded', String(active));
     button.setAttribute('aria-controls', 'details');

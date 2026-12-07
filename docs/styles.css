@@ -71,10 +71,12 @@ tbody tr:hover, .selected { background: #f0f6ee; }
   text-align: left;
 }
 .club:hover, .selected .club { text-decoration: underline; }
+.club.negative { color: var(--red); }
 .balance { font-weight: 700; background: linear-gradient(to left, var(--shade) var(--fill), transparent var(--fill)); }
 .positive { --shade: #e6f3e7; color: var(--green); }
 .negative { --shade: #f9e8e5; color: var(--red); }
 .detail { scroll-margin-top: 1rem; }
+.detail table { min-width: 30rem; }
 .detail-heading { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
 .detail-heading h2 span { display: block; margin-top: .25rem; font-size: 1rem; color: var(--green); }
 #close-details { cursor: pointer; font-size: .85rem; }
@@ -83,7 +85,14 @@ tbody tr:hover, .selected { background: #f0f6ee; }
 #match-order { margin-top: .45rem; }
 .match-count { margin: 0 1.15rem .7rem; }
 .surprise-index { font-weight: 750; color: var(--green); }
-.surprise-index small { display: block; margin-top: .1rem; font-weight: 400; color: var(--muted); }
+.surprise-index small { display: block; margin-top: .1rem; font-weight: 400; color: var(--muted); white-space: normal; }
+.match-win { --match-color: #c9e6ce; }
+.match-nonwin { --match-color: #f4d0cb; }
+#match-rows tr {
+  --match-tint: color-mix(in srgb, var(--match-color) var(--surprise-strength), white);
+  background: linear-gradient(to right, white, var(--match-tint));
+}
+.match-nonwin .surprise-index { color: var(--red); }
 .method { margin: 1.4rem 0; color: var(--muted); line-height: 1.6; }
 .method summary { cursor: pointer; font-weight: 700; color: var(--dark); }
 footer { padding: 0 0 2rem; }
