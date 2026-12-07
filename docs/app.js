@@ -1,0 +1,179 @@
+import { buildRanking, selectMatches, teamGames } from './metrics.js';
+
+const controls = {
+  season: document.querySelector('#season'),
+  venue: document.querySelector('#venue'),
+  modes: [...document.querySelectorAll('[name="ranking"]')],
+  matchFilter: document.querySelector('#match-filter'),
+};
+const status = document.querySelector('#status');
+const ranking = document.querySelector('#ranking');
+const rankingRows = document.querySelector('#ranking-rows');
+const details = document.querySelector('#details');
+const clubName = document.querySelector('#club-name');
+const matchRows = document.querySelector('#match-rows');
+const url = new URL(window.location.href);
+const cache = new Map();
+const state = { club: url.searchParams.get('clube'), games: null, request: 0 };
+const displayNames = {
+  'America MG': 'América-MG', 'Atletico GO': 'Atlético-GO', 'Atletico-MG': 'Atlético-MG',
+  'Botafogo RJ': 'Botafogo', 'Bragantino': 'RB Bragantino', 'Ceara': 'Ceará',
+  'Chapecoense-SC': 'Chapecoense', 'Criciuma': 'Criciúma', 'Cuiaba': 'Cuiabá',
+  'Flamengo RJ': 'Flamengo', 'Goias': 'Goiás', 'Gremio': 'Grêmio',
+  'Sao Paulo': 'São Paulo', 'Sport Recife': 'Sport', 'Vitoria': 'Vitória',
+};
+const names = value => displayNames[value] ?? value;
+const decimal = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const signed = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero',
+});
+const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2 });
+const mode = () => controls.modes.find(input => input.checked).value;
+const balanceLabel = value => signed.format(Math.round(value * 100) / 100);
+
+function setOption(select, value) {
+  if ([...select.options].some(option => option.value === value)) select.value = value;
+}
+
+function syncAddress() {
+  url.searchParams.set('temporada', controls.season.value);
+  url.searchParams.set('mando', controls.venue.value);
+  url.searchParams.set('ranking', mode());
+  if (state.club) url.searchParams.set('clube', state.club);
+  else url.searchParams.delete('clube');
+  history.replaceState(null, '', url);
+}
+
+function cell(row, text, tag = 'td') {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  row.append(node);
+  return node;
+}
+
+function renderDetails(games, club) {
+  details.hidden = !club;
+  if (!club) return;
+  clubName.textContent = names(club.name);
+  document.querySelector('#club-summary').textContent =
+    `${club.wins} vitórias em ${club.games} jogos · ${decimal.format(club.expected)} esperadas · saldo ${balanceLabel(club.balance)}`;
+  const matches = selectMatches(games, controls.matchFilter.value, mode());
+  document.querySelector('#match-count').textContent = matches.length === 0
+    ? 'Nenhuma partida atende a este filtro.'
+    : `${matches.length} de ${club.games} partidas`;
+  matchRows.replaceChildren();
+  for (const game of matches) {
+    const { date, home, away, score } = game.fixture;
+    const row = document.createElement('tr');
+    cell(row, date.split('-').slice(1).reverse().join('/'));
+    cell(row, `${names(home)} ${score[0]} × ${score[1]} ${names(away)}`);
+    cell(row, game.venue === 'casa' ? 'Casa' : 'Fora');
+    cell(row, decimal.format(game.odd));
+    cell(row, percent.format(game.probability));
+    cell(row, balanceLabel(game.impact)).className = game.impact > 0 ? 'positive' : 'negative';
+    matchRows.append(row);
+  }
+}
+
+function render(focus = false) {
+  if (!state.games) return;
+  const venue = controls.venue.value;
+  const games = venue === 'geral' ? state.games : state.games.filter(game => game.venue === venue);
+  const clubs = buildRanking(games, mode());
+  const selected = clubs.find(club => club.name === state.club);
+  if (!selected) state.club = null;
+  document.querySelector('#ranking-title').textContent =
+    `Ranking de ${mode() === 'decepcoes' ? 'decepções' : 'surpresas'}`;
+  const maxBalance = Math.max(1, ...clubs.map(club => Math.abs(club.balance)));
+  rankingRows.replaceChildren();
+  for (const club of clubs) {
+    const row = document.createElement('tr');
+    const active = club === selected;
+    row.classList.toggle('selected', active);
+    cell(row, club.position);
+    const heading = cell(row, '', 'th');
+    heading.scope = 'row';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'club';
+    button.textContent = names(club.name);
+    button.setAttribute('aria-expanded', String(active));
+    button.setAttribute('aria-controls', 'details');
+    button.addEventListener('click', () => {
+      state.club = club.name;
+      controls.matchFilter.value = 'impact';
+      render(true);
+    });
+    heading.append(button);
+    cell(row, club.games);
+    cell(row, club.wins);
+    cell(row, decimal.format(club.expected));
+    const balance = cell(row, balanceLabel(club.balance));
+    balance.className = `balance ${club.balance >= 0 ? 'positive' : 'negative'}`;
+    balance.style.setProperty('--fill', `${Math.abs(club.balance) / maxBalance * 100}%`);
+    rankingRows.append(row);
+  }
+  ranking.hidden = false;
+  renderDetails(games.filter(game => game.team === state.club), selected);
+  syncAddress();
+  if (focus && selected) {
+    clubName.focus({ preventScroll: true });
+    details.scrollIntoView({ block: 'start' });
+  }
+}
+
+async function loadJson(file) {
+  const response = await fetch(new URL(`data/${file}.json`, import.meta.url));
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}
+
+async function loadSeason() {
+  const request = ++state.request;
+  const season = controls.season.value;
+  state.games = null;
+  ranking.hidden = true;
+  details.hidden = true;
+  status.textContent = `Carregando ${season}…`;
+  try {
+    if (!cache.has(season)) cache.set(season, teamGames(await loadJson(season)));
+    if (request !== state.request) return;
+    state.games = cache.get(season);
+    status.textContent = `${state.games.length / 2} partidas na base de ${season}`;
+    render();
+  } catch {
+    if (request === state.request) status.textContent = 'Não foi possível carregar a temporada. Atualize a página e tente novamente.';
+  }
+}
+
+async function start() {
+  setOption(controls.venue, url.searchParams.get('mando'));
+  const initialMode = controls.modes.find(input => input.value === url.searchParams.get('ranking'));
+  if (initialMode) initialMode.checked = true;
+  try {
+    const seasons = await loadJson('seasons');
+    if (!seasons.length) {
+      status.textContent = 'Nenhuma temporada disponível.';
+      return;
+    }
+    for (const season of seasons) controls.season.append(new Option(season, season));
+    setOption(controls.season, url.searchParams.get('temporada'));
+    controls.season.disabled = false;
+    await loadSeason();
+  } catch {
+    status.textContent = 'Não foi possível carregar a lista de temporadas.';
+  }
+}
+
+controls.season.addEventListener('change', loadSeason);
+controls.venue.addEventListener('change', () => render());
+for (const input of controls.modes) input.addEventListener('change', () => render());
+controls.matchFilter.addEventListener('change', () => render());
+document.querySelector('#close-details').addEventListener('click', () => {
+  const club = state.club;
+  state.club = null;
+  render();
+  [...rankingRows.querySelectorAll('button')].find(button => button.textContent === names(club))?.focus();
+});
+
+start();

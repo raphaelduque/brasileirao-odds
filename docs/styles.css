@@ -1,0 +1,93 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #152820;
+  background: #f3f5ef;
+  --muted: #50645b;
+  --line: #dce5df;
+  --green: #176544;
+  --dark: #122e25;
+  --red: #a33d35;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+.wrap { width: min(100% - 2rem, 64rem); margin-inline: auto; }
+.masthead { padding: 2.5rem 0 3rem; color: #fff; background: var(--dark); }
+.masthead h1 { margin: 1.1rem 0 .5rem; font-size: clamp(2rem, 6vw, 3.5rem); letter-spacing: -.05em; }
+.masthead p:last-child { margin: 0; max-width: 38rem; color: #d8e6dd; line-height: 1.55; }
+.brand { margin: 0; font-weight: 750; }
+.brand span { padding: .2rem .5rem; margin-left: .45rem; color: #d7fda7; border: 1px solid #708b70; border-radius: .3rem; font-size: .78rem; }
+
+.filters { display: flex; flex-wrap: wrap; align-items: end; gap: .8rem 1.1rem; padding: 1.25rem 0 .5rem; }
+.filters > label, .match-filter { display: grid; gap: .3rem; font-weight: 650; font-size: .85rem; }
+select, button { font: inherit; }
+select, #close-details {
+  min-height: 2.55rem;
+  padding: .45rem .65rem;
+  border: 1px solid #aebfb5;
+  border-radius: .45rem;
+  background: #fff;
+  color: #20392e;
+}
+fieldset { margin: 0; padding: 0; border: 0; display: flex; }
+legend { margin-bottom: .3rem; padding: 0; font-weight: 650; font-size: .85rem; }
+.segment { position: relative; }
+.segment input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.segment span {
+  min-height: 2.55rem;
+  display: flex;
+  align-items: center;
+  padding: .45rem .7rem;
+  border: 1px solid #aebfb5;
+  color: var(--dark);
+  background: white;
+}
+.segment:first-of-type span { border-radius: .45rem 0 0 .45rem; }
+.segment:last-of-type span { border-radius: 0 .45rem .45rem 0; border-left: 0; }
+.segment input:checked + span { color: #fff; background: var(--green); border-color: var(--green); }
+.segment input:focus-visible + span, :focus-visible { outline: 2px solid #507d17; outline-offset: 3px; }
+
+#status { margin: .8rem 0; }
+#status, .panel-heading p, .match-count, footer { color: var(--muted); font-size: .9rem; }
+.panel { margin-bottom: 1rem; border: 1px solid var(--line); border-radius: .8rem; background: #fff; overflow: hidden; }
+.panel-heading { padding: 1.15rem; }
+.panel-heading h2 { margin: 0 0 .35rem; font-size: 1.35rem; letter-spacing: -.02em; }
+.panel-heading p { margin: 0; line-height: 1.5; }
+.scroll-table { overflow: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 36rem; font-variant-numeric: tabular-nums; }
+th, td { padding: .65rem 1rem; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; }
+thead { background: #edf3ee; color: #365046; font-size: .82rem; }
+th:nth-child(2), td:nth-child(2) { text-align: left; }
+tbody tr:hover, .selected { background: #f0f6ee; }
+.club {
+  display: inline-block;
+  color: var(--green);
+  font-weight: 750;
+  padding: .2rem 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+}
+.club:hover, .selected .club { text-decoration: underline; }
+.balance { font-weight: 700; background: linear-gradient(to left, var(--shade) var(--fill), transparent var(--fill)); }
+.positive { --shade: #e6f3e7; color: var(--green); }
+.negative { --shade: #f9e8e5; color: var(--red); }
+.detail { scroll-margin-top: 1rem; }
+.detail-heading { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
+#close-details { cursor: pointer; font-size: .85rem; }
+.match-filter { width: fit-content; max-width: 100%; margin-top: .85rem; }
+.match-filter select { max-width: 100%; }
+.match-count { margin: 0 1.15rem .7rem; }
+.method { margin: 1.4rem 0; color: var(--muted); line-height: 1.6; }
+.method summary { cursor: pointer; font-weight: 700; color: var(--dark); }
+footer { padding: 0 0 2rem; }
+footer a { color: var(--green); }
+
+@media (max-width: 38rem) {
+  .wrap { width: min(100% - 1.25rem, 64rem); }
+  .masthead { padding: 1.5rem 0 2rem; }
+  th, td { padding: .55rem .65rem; }
+  .panel-heading { padding: .95rem; }
+}

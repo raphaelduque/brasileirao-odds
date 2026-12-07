@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Compare os clubes do Brasileirão com as odds de fechamento e explore os jogos que explicam os rankings.">
+  <title>Brasileirão Odds · Surpresas e decepções</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap">
+      <p class="brand">Brasileirão Odds <span>Série A</span></p>
+      <h1>Surpresas e decepções</h1>
+      <p>Veja quem ficou acima ou abaixo das expectativas do mercado e os jogos que explicam o saldo.</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="filters" aria-label="Filtros do ranking">
+      <label>Temporada
+        <select id="season" disabled></select>
+      </label>
+      <label>Mando
+        <select id="venue">
+          <option value="geral">Geral</option>
+          <option value="casa">Casa</option>
+          <option value="fora">Fora</option>
+        </select>
+      </label>
+      <fieldset>
+        <legend>Ranking</legend>
+        <label class="segment"><input type="radio" name="ranking" value="surpresas" checked><span>Surpresas</span></label>
+        <label class="segment"><input type="radio" name="ranking" value="decepcoes"><span>Decepções</span></label>
+      </fieldset>
+    </div>
+
+    <p id="status" role="status">Carregando temporadas…</p>
+    <section id="ranking" class="panel" aria-labelledby="ranking-title" hidden>
+      <div class="panel-heading">
+        <h2 id="ranking-title">Ranking de surpresas</h2>
+        <p>Saldo de vitórias frente à expectativa. Selecione um clube para ver suas partidas.</p>
+      </div>
+      <div class="scroll-table" tabindex="0" role="region" aria-label="Tabela de classificação">
+        <table>
+          <thead>
+            <tr><th scope="col">Pos.</th><th scope="col">Clube</th><th scope="col">Jogos</th><th scope="col">Vitórias</th><th scope="col">Esperadas</th><th scope="col">Saldo</th></tr>
+          </thead>
+          <tbody id="ranking-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="details" class="panel detail" aria-labelledby="club-name" hidden>
+      <div class="panel-heading">
+        <div class="detail-heading">
+          <h2 id="club-name" tabindex="-1"></h2>
+          <button id="close-details" type="button">Fechar detalhes</button>
+        </div>
+        <p id="club-summary"></p>
+        <label class="match-filter">Mostrar
+          <select id="match-filter">
+            <option value="impact">Jogos que explicam este saldo</option>
+            <option value="upsets">Zebras (vitória com chance abaixo de 25%)</option>
+            <option value="stumbles">Tropeços do favorito</option>
+            <option value="all">Todos os jogos</option>
+          </select>
+        </label>
+      </div>
+      <p id="match-count" class="match-count" role="status"></p>
+      <div class="scroll-table" tabindex="0" role="region" aria-label="Partidas do clube">
+        <table>
+          <thead>
+            <tr><th scope="col">Data</th><th scope="col">Partida</th><th scope="col">Mando</th><th scope="col">Odd do clube</th><th scope="col">Chance de vitória</th><th scope="col">Impacto</th></tr>
+          </thead>
+          <tbody id="match-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <details class="method">
+      <summary>Como os índices são calculados?</summary>
+      <p>O saldo de vitórias é o total de vitórias menos a soma das probabilidades ajustadas de vitória. Cada jogo contribui com <strong>1 − probabilidade</strong> se o clube venceu e <strong>−probabilidade</strong> se empatou ou perdeu. Surpresas ordenam do maior para o menor saldo. Decepções ordenam no sentido inverso.</p>
+      <p>Para ajustar a margem, dividimos o inverso da odd de vitória pela soma dos inversos das três odds. Uma zebra é uma vitória com probabilidade ajustada abaixo de 25%. Um tropeço é um empate ou derrota quando a probabilidade ajustada de vitória era maior que 50%.</p>
+    </details>
+  </main>
+
+  <footer class="wrap">Odds médias de fechamento e resultados do <a href="https://football-data.co.uk/brazil.php">Football-Data.co.uk</a>.</footer>
+</body>
+</html>

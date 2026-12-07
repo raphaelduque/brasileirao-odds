@@ -51,7 +51,20 @@ ORDER BY favorite_stumbles DESC, favorite_games DESC, team;
 - **Novas temporadas da Série A.** A ingestão semanal inclui jogos publicados no mesmo CSV com `Season >= 2023`. Para validar uma temporada encerrada, confira a contagem esperada de jogos e a cobertura das odds antes de divulgar o ranking.
 - **Outras ligas.** O pipeline atual aceita somente a Série A brasileira. Antes de acrescentar um segundo feed, inclua um identificador de competição na chave das partidas, no catálogo e nas partições lógicas dos rankings. Documente o calendário da liga, a semântica das odds de fechamento, a cobertura por temporada e a origem dos dados. Ligas com temporadas que atravessam dois anos também exigem adaptar a validação atual de datas.
 
-O repositório guarda código e documentação. O CSV bruto fica disponível na fonte, e as versões ingeridas ficam no S3 privado. Planilhas locais e arquivos de credenciais ficam fora do Git.
+O repositório guarda código, documentação e os extratos usados pelo site. O CSV bruto fica disponível na fonte, e as versões ingeridas ficam no S3 privado. Planilhas locais e arquivos de credenciais ficam fora do Git.
+
+## Explorador no GitHub Pages
+
+A pasta `docs/` contém o site. O navegador lê o JSON da temporada selecionada e calcula os rankings pelo saldo de vitórias, seguindo as mesmas regras das views do Athena. Os filtros de mando e clube funcionam no navegador. Os detalhes mostram as odds médias de fechamento, os placares, as probabilidades ajustadas e a contribuição de cada jogo para o saldo.
+
+Para atualizar o recorte publicado, execute os comandos na raiz do repositório. O exportador reutiliza as validações do pipeline e aceita um CSV salvo com `--input BRA.csv` para reproduzir um recorte anterior.
+
+```powershell
+python export_site.py
+python -m http.server 8000 --directory docs
+```
+
+Abra `http://localhost:8000/` para conferir a página. O GitHub Pages publica a pasta `/docs` da branch `main` quando uma atualização é enviada ao GitHub. Atualizar a base na AWS e atualizar os arquivos do site são operações independentes.
 
 ## Implantação
 
