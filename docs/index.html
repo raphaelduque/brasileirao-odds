@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Compare os clubes do Brasileirão com as odds de fechamento e explore os jogos que explicam os rankings.">
   <title>Brasileirão Odds · Surpresas e decepções</title>
-  <link rel="stylesheet" href="./styles.css?v=destaques">
-  <script type="module" src="./app.js?v=destaques"></script>
+  <link rel="stylesheet" href="./styles.css?v=leitura">
+  <script type="module" src="./app.js?v=leitura"></script>
 </head>
 <body>
   <header class="masthead">
@@ -17,7 +17,7 @@
     </div>
   </header>
 
-  <main class="wrap">
+  <main class="wrap" data-mobile-view="ranking">
     <div class="filters" aria-label="Filtros do ranking">
       <label>Temporada
         <select id="season" disabled></select>
@@ -36,17 +36,21 @@
       </fieldset>
     </div>
 
+    <div class="mobile-views" role="group" aria-label="Visualização">
+      <button type="button" data-view="ranking" aria-controls="ranking details" aria-pressed="true">Ranking</button>
+      <button type="button" data-view="games" aria-controls="highlights" aria-pressed="false">Jogos</button>
+    </div>
     <p id="status" role="status">Carregando temporadas…</p>
     <div class="detail-grid">
       <section id="ranking" class="panel" aria-labelledby="ranking-title" hidden>
         <div class="panel-heading">
           <h2 id="ranking-title">Ranking de surpresas</h2>
-          <p>Saldo de vitórias frente à expectativa.</p>
+          <p>Vitórias reais menos vitórias esperadas.</p>
         </div>
         <div class="scroll-table" tabindex="0" role="region" aria-label="Tabela de classificação">
           <table>
             <thead>
-              <tr><th scope="col">Pos.</th><th scope="col">Clube</th><th scope="col">Jogos</th><th scope="col">Vitórias</th><th scope="col">Esperadas</th><th scope="col">Saldo</th></tr>
+              <tr><th scope="col">Pos.</th><th scope="col">Clube</th><th scope="col" class="rank-extra">Jogos</th><th scope="col" class="rank-extra">Vitórias</th><th scope="col" class="rank-extra">Esperadas</th><th scope="col" class="rank-balance">Saldo de vitórias</th></tr>
             </thead>
             <tbody id="ranking-rows"></tbody>
           </table>
@@ -61,7 +65,7 @@
         <div class="scroll-table" tabindex="0" role="region" aria-label="Partidas mais surpreendentes">
           <table>
             <thead>
-              <tr><th scope="col">Data</th><th scope="col">Partida</th><th scope="col">Destaque</th><th scope="col">Odd do clube</th><th scope="col">Índice de surpresa<br><small>0 a 100</small></th></tr>
+              <tr><th scope="col" class="match-extra">Data</th><th scope="col" class="fixture">Partida</th><th scope="col" class="match-extra">Destaque</th><th scope="col" class="match-extra">Odd do clube</th><th scope="col" class="index-heading">Índice de surpresa<br><small>0 a 100</small></th></tr>
             </thead>
             <tbody id="highlight-rows"></tbody>
           </table>
@@ -90,7 +94,7 @@
         <div class="scroll-table" tabindex="0" role="region" aria-label="Partidas do clube">
           <table>
             <thead>
-              <tr><th scope="col">Data</th><th scope="col">Partida</th><th scope="col">Mando</th><th scope="col">Odd do clube</th><th scope="col">Índice de surpresa<br><small>0 a 100</small></th></tr>
+              <tr><th scope="col" class="match-extra">Data</th><th scope="col" class="fixture">Partida</th><th scope="col" class="match-extra">Mando</th><th scope="col" class="match-extra">Odd do clube</th><th scope="col" class="index-heading">Índice de surpresa<br><small>0 a 100</small></th></tr>
             </thead>
             <tbody id="match-rows"></tbody>
           </table>

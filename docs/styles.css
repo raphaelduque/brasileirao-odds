@@ -47,6 +47,7 @@ legend { margin-bottom: .3rem; padding: 0; font-weight: 650; font-size: .85rem; 
 .segment:last-of-type span { border-radius: 0 .45rem .45rem 0; border-left: 0; }
 .segment input:checked + span { color: #fff; background: var(--green); border-color: var(--green); }
 .segment input:focus-visible + span, :focus-visible { outline: 2px solid #507d17; outline-offset: 3px; }
+.mobile-views, .match-meta { display: none; }
 
 #status { margin: .8rem 0; }
 #status, .panel-heading p, .match-count, footer { color: var(--muted); font-size: .9rem; }
@@ -86,6 +87,7 @@ th:nth-child(2), td:nth-child(2) { text-align: left; }
 .positive { --shade: #e6f3e7; color: var(--green); }
 .negative { --shade: #f9e8e5; color: var(--red); }
 .detail { scroll-margin-top: 1rem; }
+#detail-title { scroll-margin-top: .65rem; }
 .detail table, .highlights table { min-width: 30rem; }
 .highlights :is(th, td):nth-child(3) { text-align: left; }
 .detail-heading { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
@@ -120,6 +122,50 @@ footer a { color: var(--green); }
   .detail-grid th, .detail-grid td { padding-inline: .5rem; }
   .detail-grid :is(.detail, .highlights) td:nth-child(2),
   .highlights td:nth-child(3) { white-space: normal; }
+}
+
+@media (width < 68rem) {
+  .mobile-views {
+    display: flex;
+    gap: .5rem;
+    padding-block: .8rem .1rem;
+    border-top: 1px solid var(--line);
+    margin-top: .55rem;
+  }
+  .mobile-views button {
+    flex: 1;
+    min-height: 2.75rem;
+    padding: .45rem .65rem;
+    border: 1px solid #aebfb5;
+    border-radius: .45rem;
+    color: var(--dark);
+    background: #fff;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .mobile-views button[aria-pressed="true"] {
+    color: #fff;
+    background: var(--green);
+    border-color: var(--green);
+  }
+  [data-mobile-view="ranking"] #highlights,
+  [data-mobile-view="games"] #ranking,
+  [data-mobile-view="detail"] #ranking { display: none; }
+  .detail-grid table { min-width: 0; table-layout: fixed; }
+  .rank-extra, .match-extra { display: none; }
+  #ranking th:first-child { width: 2.8rem; }
+  .rank-balance { width: 6.7rem; white-space: normal; }
+  .club { max-width: 100%; min-height: 2.75rem; white-space: normal; }
+  .fixture { text-align: left; white-space: normal; }
+  .index-heading { width: 40%; white-space: normal; }
+  .surprise-index { white-space: normal; }
+  .match-meta {
+    display: block;
+    margin-top: .2rem;
+    font-size: .76rem;
+    color: #152820;
+    line-height: 1.35;
+  }
 }
 
 @media (max-width: 38rem) {

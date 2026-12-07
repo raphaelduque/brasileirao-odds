@@ -9,6 +9,9 @@ const controls = {
 const status = document.querySelector('#status');
 const ranking = document.querySelector('#ranking');
 const rankingRows = document.querySelector('#ranking-rows');
+const main = document.querySelector('main');
+const viewButtons = [...document.querySelectorAll('.mobile-views button')];
+const compactView = window.matchMedia('(width < 68rem)');
 const details = document.querySelector('#details');
 const clubName = document.querySelector('#club-name');
 const detailTitle = document.querySelector('#detail-title');
@@ -18,7 +21,7 @@ const matchOrder = document.querySelector('#match-order');
 const matchRows = document.querySelector('#match-rows');
 const url = new URL(window.location.href);
 const cache = new Map();
-const state = { club: url.searchParams.get('clube'), games: null, request: 0 };
+const state = { club: url.searchParams.get('clube'), games: null, request: 0, rankScroll: null };
 const displayNames = {
   'America MG': 'América-MG', 'Atletico GO': 'Atlético-GO', 'Atletico-MG': 'Atlético-MG',
   'Botafogo RJ': 'Botafogo', 'Bragantino': 'RB Bragantino', 'Ceara': 'Ceará',
@@ -39,6 +42,14 @@ const defaultMatchFilter = () => mode() === 'decepcoes' ? 'nonwins' : 'wins';
 
 function setOption(select, value) {
   if ([...select.options].some(option => option.value === value)) select.value = value;
+}
+
+function setMobileView(view) {
+  main.dataset.mobileView = view;
+  for (const button of viewButtons) {
+    const selected = button.dataset.view === (view === 'detail' ? 'ranking' : view);
+    button.setAttribute('aria-pressed', String(selected));
+  }
 }
 
 function syncAddress() {
@@ -63,17 +74,28 @@ function matchRow(game, label, showWinChance = false) {
   row.className = game.won ? 'match-win' : 'match-nonwin';
   const colorStrength = 100 * (game.surpriseIndex / 100) ** 3;
   row.style.setProperty('--surprise-strength', `${colorStrength}%`);
-  cell(row, date.split('-').slice(1).reverse().join('/'));
-  cell(row, `${names(home)} ${score[0]} × ${score[1]} ${names(away)}`);
-  cell(row, label);
-  cell(row, decimal.format(game.odd));
+  const matchDate = date.split('-').slice(1).reverse().join('/');
+  const odd = decimal.format(game.odd);
+  cell(row, matchDate).className = 'match-extra';
+  const fixture = cell(row, `${names(home)} ${score[0]} × ${score[1]} ${names(away)}`);
+  fixture.className = 'fixture';
+  const matchMeta = document.createElement('small');
+  matchMeta.className = 'match-meta';
+  matchMeta.textContent = `${matchDate} · ${label} · odd ${odd}`;
+  fixture.append(matchMeta);
+  cell(row, label).className = 'match-extra';
+  cell(row, odd).className = 'match-extra';
   const index = cell(row, indexFormat.format(game.surpriseIndex));
   index.className = 'surprise-index';
   const resultChance = document.createElement('small');
-  resultChance.textContent = showWinChance
-    ? `Chance de vitória era de ${percent.format(game.probability)}`
-    : `${percent.format(game.resultProbability)} de chance`;
+  const outcome = score[0] === score[1] ? 'Empate' : game.won ? 'Vitória' : 'Derrota';
+  resultChance.textContent = `${outcome} · ${percent.format(game.resultProbability)} de chance`;
   index.append(resultChance);
+  if (showWinChance) {
+    const favoriteChance = document.createElement('small');
+    favoriteChance.textContent = `Chance de vitória era de ${percent.format(game.probability)}`;
+    index.append(favoriteChance);
+  }
   return row;
 }
 
@@ -107,9 +129,15 @@ function renderDetails(games, club) {
 
 function closeDetails() {
   const club = state.club;
+  const previousScroll = state.rankScroll;
   state.club = null;
+  state.rankScroll = null;
+  setMobileView('ranking');
   render();
-  [...rankingRows.querySelectorAll('button')].find(button => button.dataset.team === club)?.focus();
+  const restoreScroll = compactView.matches && previousScroll !== null;
+  [...rankingRows.querySelectorAll('button')].find(button => button.dataset.team === club)
+    ?.focus({ preventScroll: restoreScroll });
+  if (restoreScroll) window.scrollTo(0, previousScroll);
 }
 
 function render(focus = false) {
@@ -118,7 +146,12 @@ function render(focus = false) {
   const games = venue === 'geral' ? state.games : state.games.filter(game => game.venue === venue);
   const clubs = buildRanking(games, mode());
   const selected = clubs.find(club => club.name === state.club);
-  if (!selected) state.club = null;
+  if (selected) setMobileView('detail');
+  else if (state.club) {
+    state.club = null;
+    state.rankScroll = null;
+    setMobileView('ranking');
+  }
   document.querySelector('#ranking-title').textContent =
     `Ranking de ${mode() === 'decepcoes' ? 'decepções' : 'surpresas'}`;
   const maxBalance = Math.max(1, ...clubs.map(club => Math.abs(club.balance)));
@@ -144,14 +177,15 @@ function render(focus = false) {
         closeDetails();
         return;
       }
+      if (compactView.matches) state.rankScroll = window.scrollY;
       state.club = club.name;
       controls.matchFilter.value = defaultMatchFilter();
       render(true);
     });
     heading.append(button);
-    cell(row, club.games);
-    cell(row, club.wins);
-    cell(row, decimal.format(club.expected));
+    cell(row, club.games).className = 'rank-extra';
+    cell(row, club.wins).className = 'rank-extra';
+    cell(row, decimal.format(club.expected)).className = 'rank-extra';
     const balance = cell(row, balanceLabel(club.balance));
     balance.className = `balance ${club.balance >= 0 ? 'positive' : 'negative'}`;
     balance.style.setProperty('--fill', `${Math.abs(club.balance) / maxBalance * 100}%`);
@@ -165,7 +199,7 @@ function render(focus = false) {
   syncAddress();
   if (focus && selected) {
     detailTitle.focus({ preventScroll: true });
-    detailTitle.scrollIntoView({ block: 'nearest' });
+    detailTitle.scrollIntoView({ block: compactView.matches ? 'start' : 'nearest' });
   }
 }
 
@@ -224,5 +258,15 @@ for (const input of controls.modes) input.addEventListener('change', () => {
 });
 controls.matchFilter.addEventListener('change', () => render());
 document.querySelector('#close-details').addEventListener('click', closeDetails);
+for (const button of viewButtons) button.addEventListener('click', () => {
+  if (button.dataset.view === 'ranking' && state.club) {
+    closeDetails();
+    return;
+  }
+  state.club = null;
+  state.rankScroll = null;
+  setMobileView(button.dataset.view);
+  render();
+});
 
 start();
