@@ -1,87 +1,71 @@
-export function teamGames(fixtures) {
-  return fixtures.flatMap(fixture => {
-    const implied = fixture.odds.map(odd => 1 / odd);
-    const total = implied.reduce((sum, probability) => sum + probability, 0);
-    const [homeGoals, awayGoals] = fixture.score;
-    const resultIndex = homeGoals === awayGoals ? 1 : homeGoals > awayGoals ? 0 : 2;
-    const resultProbability = implied[resultIndex] / total;
-    return [
-      [fixture.home, 'casa', 0],
-      [fixture.away, 'fora', 2],
-    ].map(([team, venue, index]) => {
-      const won = index === resultIndex;
-      const probability = implied[index] / total;
-      return {
-        fixture, team, venue, won, probability, resultProbability,
-        odd: fixture.odds[index],
-        impact: Number(won) - probability,
-        surpriseIndex: 100 * (1 - resultProbability),
-      };
-    });
-  });
+export function displayGames(rows) {
+  return rows.map(row => ({
+    fixture: {
+      id: row.match_id,
+      date: row.match_date,
+      home: row.home_team,
+      away: row.away_team,
+      score: [row.home_goals, row.away_goals],
+    },
+    team: row.team,
+    venue: row.venue,
+    won: row.won === 1,
+    drew: row.drew === 1,
+    probability: row.expected_win,
+    resultProbability: row.result_probability,
+    odd: row.closing_odd,
+    surpriseIndex: row.surprise_index,
+    isUpset: row.is_upset_win,
+    isStumble: row.is_favorite_stumble,
+    highlightByVenue: row.highlight_by_venue,
+    highlightOverall: row.highlight_overall,
+    number: row.game_number,
+    balance: row.cumulative_balance,
+    venueBalance: row.cumulative_venue_balance,
+  }));
 }
 
-export function buildRanking(games, mode) {
-  const byClub = new Map();
-  for (const game of games) {
-    const club = byClub.get(game.team) ?? {
-      name: game.team, games: 0, wins: 0, expected: 0, balance: 0,
-    };
-    club.games++;
-    club.wins += Number(game.won);
-    club.expected += game.probability;
-    club.balance += game.impact;
-    byClub.set(game.team, club);
-  }
-
-  const direction = mode === 'decepcoes' ? 1 : -1;
-  const standings = [...byClub.values()];
-  for (const club of standings) club.balance = Number(club.balance.toFixed(8));
-  standings.sort((a, b) => direction * (a.balance - b.balance) || a.name.localeCompare(b.name, 'pt-BR'));
-
-  let position = 0;
-  return standings.map((club, index) => {
-    if (index === 0 || club.balance !== standings[index - 1].balance) position++;
-    return { ...club, position };
-  });
+export function selectRanking(rows, venue, mode) {
+  const position = mode === 'decepcoes' ? 'disappointment_rank' : 'surprise_rank';
+  return rows.filter(row => row.venue === venue).map(row => ({
+    name: row.team,
+    games: row.games,
+    wins: row.actual_wins,
+    expected: row.expected_wins,
+    balance: row.wins_above_expected,
+    position: row[position],
+    surpriseRank: row.surprise_rank,
+    disappointmentRank: row.disappointment_rank,
+  })).sort((a, b) => a.position - b.position || a.name.localeCompare(b.name, 'pt-BR'));
 }
 
-const isStumble = game => !game.won && game.probability > 0.50;
 const byDate = (a, b) => a.fixture.date.localeCompare(b.fixture.date);
 const bySurprise = (a, b) => b.surpriseIndex - a.surpriseIndex || byDate(a, b);
 
 export function buildTimeline(games, venue) {
-  const ordered = [...games].sort(byDate);
-  const points = [];
-  let balance = 0;
-  for (const [index, game] of ordered.entries()) {
-    if (venue !== 'geral' && game.venue !== venue) continue;
-    balance += game.impact;
-    points.push({ game, number: index + 1, balance });
-  }
-  return { points, totalGames: ordered.length };
+  const points = games
+    .filter(game => venue === 'geral' || game.venue === venue)
+    .sort((a, b) => a.number - b.number)
+    .map(game => ({
+      game,
+      number: game.number,
+      balance: venue === 'geral' ? game.balance : game.venueBalance,
+    }));
+  return { points, totalGames: games.length };
 }
 
-export function topSurprises(games) {
-  const fixtures = new Map();
-  for (const game of games) {
-    if (!game.won && !isStumble(game)) continue;
-    if (!fixtures.has(game.fixture) || game.won) fixtures.set(game.fixture, game);
-  }
-  return [...fixtures.values()].sort(bySurprise).slice(0, 5);
+export function topSurprises(games, venue) {
+  return games.filter(game => venue === 'geral' ? game.highlightOverall : game.highlightByVenue)
+    .sort(bySurprise).slice(0, 5);
 }
 
 export function selectMatches(games, filter) {
   const tests = {
     all: () => true,
-    upsets: game => game.won && game.probability < 0.25,
-    stumbles: isStumble,
+    upsets: game => game.isUpset,
+    stumbles: game => game.isStumble,
     wins: game => game.won,
     nonwins: game => !game.won,
   };
-  const matches = games.filter(tests[filter]);
-  if (filter === 'all') {
-    return matches.sort(byDate);
-  }
-  return matches.sort(bySurprise);
+  return games.filter(tests[filter]).sort(filter === 'all' ? byDate : bySurprise);
 }

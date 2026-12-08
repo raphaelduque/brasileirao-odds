@@ -6,16 +6,17 @@ Projeto de engenharia de dados e análise das odds médias de fechamento do Camp
 
 ```text
 EventBridge Scheduler → Step Functions → Glue
-Football-Data.co.uk → Glue → S3 (CSV bruto e Parquet validado) → Athena → JSON → GitHub Pages
+Football-Data.co.uk → Glue → S3 (CSV bruto e Parquet Silver)
+Parquet Silver → Athena (team_matches e rankings na Gold) → exportação manual em JSON → GitHub Pages
 ```
 
 | Arquivo | Função |
 |---|---|
 | `pipeline.yaml` | Infraestrutura do S3, catálogo Glue, workgroup Athena, orquestração e agendamento. |
 | `ingest.py` | Download, validação, comparação com a versão anterior e publicação do Parquet. |
-| `team_matches.sql` | Probabilidades ajustadas, resultados e lucro simulado por equipe e jogo. |
-| `rankings.sql` | Rankings por temporada e mando, zebras e tropeços do favorito. |
-| `export_site.py` | Consulta as partidas validadas no Athena e gera os arquivos do site. |
+| `team_matches.sql` | Probabilidades ajustadas, índice de surpresa, saldo por jogo, flags e séries acumuladas por clube. |
+| `rankings.sql` | Agregados e posições por temporada, clube e mando, incluindo lucro e tropeços do favorito. |
+| `export_site.py` | Consulta as duas views Gold, valida o lote e exporta os arquivos do site. |
 | `deploy.ps1` | Provisionamento, primeira carga e verificações no Athena. |
 
 ## Dados e consultas
@@ -24,6 +25,7 @@ Football-Data.co.uk → Glue → S3 (CSV bruto e Parquet validado) → Athena �
 - `quality/` registra contagens por temporada e partidas incluídas, alteradas ou removidas desde a versão publicada.
 - `silver/matches/` guarda a versão validada em Parquet. Um arquivo com cabeçalho inválido, duplicatas, placares inconsistentes, odds inválidas ou temporadas iniciais incompletas falha antes de substituir a publicação.
 - `team_matches` traz uma linha por partida e equipe. `rankings` agrega por temporada e mando, com `season IS NULL` para o histórico inteiro e `venue = 'geral'` para todos os mandos.
+- Mandante e visitante compartilham um `match_id` derivado de temporada, mandante e visitante. A chave de uma perspectiva é `(match_id, venue)`. O ranking usa `(season, team, venue)`, com `geral` abrangendo os dois mandos.
 
 Para ver os clubes que superaram a expectativa de mercado em 2025, selecione o banco `brasileirao_odds` e o workgroup `brasileirao-odds` no Athena.
 
@@ -55,20 +57,31 @@ O repositório guarda código, documentação e os extratos usados pelo site. O 
 
 ## Explorador no GitHub Pages
 
-A pasta `docs/` contém o site. O exportador consulta `brasileirao_odds.matches` no Athena e gera um JSON por temporada, com os placares e as odds médias de fechamento do Parquet validado. O arquivo `docs/data/provenance.json` registra a origem, a data da exportação e as contagens. O navegador lê o JSON da temporada selecionada e calcula os rankings pelo saldo de vitórias, seguindo as mesmas regras das views do Athena. Os filtros de mando e clube funcionam no navegador. O índice de surpresa por partida é `100 × (1 − probabilidade ajustada do resultado ocorrido)`, considerando vitória, empate ou derrota.
+A pasta `docs/` contém o site. O navegador carrega `docs/data/gold/<temporada>.json` conforme a seleção. Cada arquivo tem `schema_version`, `season`, `fixture_count` e os arrays `team_matches` e `rankings`. O navegador usa os indicadores da Gold e executa filtros, ordenação e formatação. O índice de surpresa por partida é `100 × (1 − probabilidade ajustada do resultado ocorrido)`, considerando vitória, empate ou derrota.
+
+`docs/data/seasons.json` lista as temporadas. `docs/data/provenance.json` registra as views, os IDs das consultas, a data da exportação e as contagens. Antes de gravar os arquivos, o exportador confere a versão do Parquet no S3, a unicidade das partidas, a correspondência das duas perspectivas e a cobertura dos rankings. Os extratos de 2023 a 2026 diretamente em `docs/data/` são a referência congelada dos testes de regressão.
 
 Ao lado do ranking, o site mostra até cinco partidas com maior índice no recorte, considerando vitórias e tropeços de favoritos. Na visão geral, cada partida aparece uma vez. Quando a vitória de um clube coincide com o tropeço do outro, a tabela destaca o vencedor.
 
-No detalhamento de um clube, a opção **Linha do Tempo** acumula o saldo de vitórias a cada jogo. O número de cada jogo segue a ordem cronológica da temporada e é preservado nos filtros de mando. Passe sobre um ponto ou selecione-o para ver o placar, a odd e o índice de surpresa daquela partida.
+No detalhamento de um clube, a **Linha do Tempo** exibe o saldo acumulado calculado no Athena para o mando selecionado. O número de cada jogo segue a ordem cronológica da temporada e é preservado nos filtros de mando. Passe sobre um ponto ou selecione-o para ver o placar, a odd e o índice de surpresa daquela partida.
 
-Para atualizar o recorte publicado, aguarde uma carga validada na AWS e execute os comandos na raiz do repositório. O perfil do AWS CLI precisa consultar o workgroup e ler os resultados da consulta. Use `--aws-cli` se o executável estiver fora do PATH.
+Se o SQL da Gold mudou, execute `team_matches.sql` e depois `rankings.sql` no editor do Athena, no workgroup `brasileirao-odds` e no banco `brasileirao_odds`. Em seguida, aguarde uma carga validada na AWS e execute os comandos na raiz do repositório. O perfil do AWS CLI precisa consultar o workgroup, ler os resultados, consultar a tabela Silver no catálogo Glue e ler os metadados do Parquet no S3. Use `--aws-cli` se o executável estiver fora do PATH.
 
 ```powershell
 python export_site.py --profile meu-perfil-aws --region us-east-2
 python -m http.server 8000 --directory docs
 ```
 
-Abra `http://localhost:8000/` para conferir a página. Revise as contagens do exportador e envie as alterações de `docs/data/` à branch `main` para publicar. A carga na AWS é semanal, e a exportação para o GitHub Pages é disparada manualmente.
+Abra `http://localhost:8000/` para conferir a página. Revise as contagens do exportador e envie os JSONs Gold e as mudanças de código correspondentes juntos à branch `main` para publicar. A carga na AWS é semanal. A exportação e o envio ao GitHub Pages são manuais.
+
+## Testes de regressão
+
+```powershell
+python -m unittest discover -s tests -v
+node --test tests/gold-regression.test.mjs
+```
+
+Use Node.js 22 ou posterior para os testes de JavaScript. Os testes comparam os extratos Gold de 2023 a 2026 com o código e os dados da versão anterior para o mesmo conjunto de partidas. Verificam os rankings, índices, filtros, Top 5 e Linha do Tempo nos três recortes de mando. Para testar um diretório de prévia com o mesmo recorte, aponte `GOLD_DATA_DIR` para a pasta que contém os quatro JSONs Gold. Se a fonte corrigir partidas da referência histórica, compare a Gold e a lógica anterior sobre o mesmo recorte antes de revisar a referência.
 
 ## Implantação
 

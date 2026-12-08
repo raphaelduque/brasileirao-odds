@@ -1,4 +1,4 @@
-import { buildRanking, buildTimeline, selectMatches, teamGames, topSurprises } from './metrics.js?v=tempo';
+import { buildTimeline, displayGames, selectMatches, selectRanking, topSurprises } from './metrics.js?v=gold';
 import { createTimeline } from './timeline.js?v=interface';
 
 const controls = {
@@ -26,7 +26,7 @@ const matchCount = document.querySelector('#match-count');
 const timelinePanel = document.querySelector('#team-timeline');
 const url = new URL(window.location.href);
 const cache = new Map();
-const state = { club: url.searchParams.get('clube'), games: null, request: 0, rankScroll: null };
+const state = { club: url.searchParams.get('clube'), seasonData: null, request: 0, rankScroll: null };
 const displayNames = {
   'America MG': 'América-MG', 'Atletico GO': 'Atlético-GO', 'Atletico-MG': 'Atlético-MG',
   'Botafogo RJ': 'Botafogo', 'Bragantino': 'RB Bragantino', 'Ceara': 'Ceará',
@@ -117,13 +117,11 @@ function renderEditorial(clubs, venue) {
     return;
   }
   const venueContext = { geral: '', casa: ', nos jogos em casa', fora: ', nos jogos fora de casa' };
-  const period = state.games.length / 2 === fullSeasonMatches
+  const period = state.seasonData.fixtureCount === fullSeasonMatches
     ? `Em ${season}`
     : `Até aqui em ${season}`;
-  const max = Math.max(...clubs.map(club => club.balance));
-  const min = Math.min(...clubs.map(club => club.balance));
-  const surprises = max > 0 ? clubs.filter(club => club.balance === max) : [];
-  const disappointments = min < 0 ? clubs.filter(club => club.balance === min) : [];
+  const surprises = clubs.filter(club => club.surpriseRank === 1 && club.balance > 0);
+  const disappointments = clubs.filter(club => club.disappointmentRank === 1 && club.balance < 0);
   editorialLead.textContent = `${period}${venueContext[venue]}, `;
   if (surprises.length) {
     appendEditorialClubs(surprises);
@@ -148,7 +146,7 @@ function renderEditorial(clubs, venue) {
 }
 
 function matchRow(game, label, showWinChance = false) {
-  const { date, score } = game.fixture;
+  const { date } = game.fixture;
   const row = document.createElement('tr');
   row.className = game.won ? 'match-win' : 'match-nonwin';
   const colorStrength = 100 * (game.surpriseIndex / 100) ** 3;
@@ -170,7 +168,7 @@ function matchRow(game, label, showWinChance = false) {
   const index = cell(row, indexFormat.format(game.surpriseIndex));
   index.className = 'surprise-index';
   const resultChance = document.createElement('small');
-  const outcome = score[0] === score[1] ? 'Empate' : game.won ? 'Vitória' : 'Derrota';
+  const outcome = game.drew ? 'Empate' : game.won ? 'Vitória' : 'Derrota';
   resultChance.textContent = `${outcome} · ${percent.format(game.resultProbability)}`;
   index.append(resultChance);
   if (showWinChance) {
@@ -181,8 +179,8 @@ function matchRow(game, label, showWinChance = false) {
   return row;
 }
 
-function renderHighlights(games) {
-  const rows = topSurprises(games).map(game => {
+function renderHighlights(games, venue) {
+  const rows = topSurprises(games, venue).map(game => {
     const event = game.won ? 'Vitória' : 'Tropeço';
     return matchRow(game, `${event} · ${names(game.team)}`, !game.won);
   });
@@ -232,10 +230,11 @@ function closeDetails() {
 }
 
 function render(focus = false) {
-  if (!state.games) return;
+  if (!state.seasonData) return;
+  const { games: seasonGames, rankings } = state.seasonData;
   const venue = controls.venue.value;
-  const games = venue === 'geral' ? state.games : state.games.filter(game => game.venue === venue);
-  const clubs = buildRanking(games, mode());
+  const games = venue === 'geral' ? seasonGames : seasonGames.filter(game => game.venue === venue);
+  const clubs = selectRanking(rankings, venue, mode());
   renderEditorial(clubs, venue);
   const selected = clubs.find(club => club.name === state.club);
   if (selected) setMobileView('detail');
@@ -286,8 +285,8 @@ function render(focus = false) {
   ranking.hidden = false;
   details.hidden = !selected;
   highlights.hidden = Boolean(selected);
-  if (selected) renderDetails(state.games.filter(game => game.team === selected.name), selected);
-  else renderHighlights(games);
+  if (selected) renderDetails(seasonGames.filter(game => game.team === selected.name), selected);
+  else renderHighlights(games, venue);
   syncAddress();
   if (focus && selected) {
     detailTitle.focus({ preventScroll: true });
@@ -304,7 +303,7 @@ async function loadJson(file) {
 async function loadSeason() {
   const request = ++state.request;
   const season = controls.season.value;
-  state.games = null;
+  state.seasonData = null;
   ranking.hidden = true;
   details.hidden = true;
   highlights.hidden = true;
@@ -313,10 +312,20 @@ async function loadSeason() {
   delete editorialLead.dataset.scope;
   editorialLead.textContent = 'Veja quais clubes ficaram acima ou abaixo das expectativas do mercado.';
   try {
-    if (!cache.has(season)) cache.set(season, teamGames(await loadJson(season)));
+    if (!cache.has(season)) {
+      const data = await loadJson(`gold/${season}`);
+      if (data.schema_version !== 2 || data.season !== Number(season)) {
+        throw new Error('Invalid Gold dataset');
+      }
+      cache.set(season, {
+        games: displayGames(data.team_matches),
+        rankings: data.rankings,
+        fixtureCount: data.fixture_count,
+      });
+    }
     if (request !== state.request) return;
-    state.games = cache.get(season);
-    const count = `${state.games.length / 2} partidas na base de ${season}.`;
+    state.seasonData = cache.get(season);
+    const count = `${state.seasonData.fixtureCount} partidas na base de ${season}.`;
     for (const context of seasonContexts) context.textContent = count;
     status.classList.add('visually-hidden');
     status.textContent = count;

@@ -1,11 +1,25 @@
 {
+  "schema_version": 2,
   "source": "Amazon Athena",
-  "table": "brasileirao_odds.matches",
-  "exported_at_utc": "2026-12-08T14:35:15+00:00",
+  "views": [
+    "brasileirao_odds.team_matches",
+    "brasileirao_odds.rankings"
+  ],
+  "query_execution_ids": {
+    "team_matches": "3ae63348-e029-4881-a2fe-197ba42f9d70",
+    "rankings": "f0da81e3-d499-482d-9f2a-0391f840e3d6"
+  },
+  "exported_at_utc": "2026-12-08T20:50:27+00:00",
   "matches_by_season": {
     "2023": 380,
     "2024": 380,
     "2025": 380,
     "2026": 380
+  },
+  "rankings_by_season": {
+    "2023": 60,
+    "2024": 60,
+    "2025": 60,
+    "2026": 60
   }
 }
