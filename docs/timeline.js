@@ -9,21 +9,24 @@ function mark(parent, type, attributes, text = '') {
   return element;
 }
 
-export function createTimeline(panel, formatPoint) {
+export function createTimeline(panel, compactView, formatBalance, formatPoint) {
   const plot = panel.querySelector('.timeline-plot');
   const svg = plot.querySelector('svg');
-  const tooltip = plot.querySelector('.timeline-tooltip');
+  const tooltip = panel.querySelector('.timeline-tooltip');
   const tooltipLines = [...tooltip.children];
+  const total = panel.querySelector('.timeline-total');
   const announcement = panel.querySelector('[aria-live]');
   let series;
   let positions = [];
   let active = -1;
   let marker;
+  let guide;
 
   function hidePoint() {
     active = -1;
     tooltip.hidden = true;
     marker?.setAttribute('visibility', 'hidden');
+    guide?.setAttribute('visibility', 'hidden');
   }
 
   function showPoint(index, announce = false) {
@@ -33,11 +36,16 @@ export function createTimeline(panel, formatPoint) {
     const lines = formatPoint(series.points[index]);
     tooltipLines.forEach((line, i) => { line.textContent = lines[i]; });
     tooltip.hidden = false;
-    const above = y - tooltip.offsetHeight - 10;
-    const left = Math.max(4, Math.min(x - tooltip.offsetWidth / 2, plot.clientWidth - tooltip.offsetWidth - 4));
-    const top = Math.max(0, Math.min(above >= 0 ? above : y + 10, plot.clientHeight - tooltip.offsetHeight));
-    tooltip.style.left = `${left}px`;
-    tooltip.style.top = `${top}px`;
+    if (!compactView.matches) {
+      const above = y - tooltip.offsetHeight - 10;
+      const left = Math.max(4, Math.min(x - tooltip.offsetWidth / 2, plot.clientWidth - tooltip.offsetWidth - 4));
+      const top = Math.max(0, Math.min(above >= 0 ? above : y + 10, plot.clientHeight - tooltip.offsetHeight));
+      tooltip.style.left = `${left}px`;
+      tooltip.style.top = `${top}px`;
+    }
+    guide.setAttribute('x1', x);
+    guide.setAttribute('x2', x);
+    guide.setAttribute('visibility', 'visible');
     marker.setAttribute('cx', x);
     marker.setAttribute('cy', y);
     marker.setAttribute('visibility', 'visible');
@@ -80,8 +88,12 @@ export function createTimeline(panel, formatPoint) {
     mark(svg, 'text', { x: (left + right) / 2, y: height - 6, 'text-anchor': 'middle', class: 'timeline-axis' },
       'Jogo em ordem cronológica'
     );
+    mark(svg, 'text', { x: right, y: positionY(0) - 6, 'text-anchor': 'end', class: 'timeline-axis timeline-reference' },
+      'Expectativa do mercado'
+    );
 
     positions = points.map(({ number, balance }) => ({ x: positionX(number), y: positionY(balance) }));
+    guide = mark(svg, 'line', { y1: top, y2: bottom, visibility: 'hidden', class: 'timeline-guide' });
     mark(svg, 'polyline', {
       points: positions.map(({ x, y }) => `${x},${y}`).join(' '),
       class: 'timeline-line',
@@ -134,6 +146,9 @@ export function createTimeline(panel, formatPoint) {
 
   return nextSeries => {
     series = nextSeries;
+    const final = series.points.at(-1);
+    total.hidden = !final;
+    total.querySelector('strong').textContent = final ? formatBalance(final.balance) : '';
     positions = [];
     announcement.textContent = '';
     hidePoint();

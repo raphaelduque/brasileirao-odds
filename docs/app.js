@@ -1,5 +1,5 @@
 import { buildRanking, buildTimeline, selectMatches, teamGames, topSurprises } from './metrics.js?v=tempo';
-import { createTimeline } from './timeline.js?v=tempo';
+import { createTimeline } from './timeline.js?v=interface';
 
 const controls = {
   season: document.querySelector('#season'),
@@ -8,6 +8,7 @@ const controls = {
   matchFilter: document.querySelector('#match-filter'),
 };
 const status = document.querySelector('#status');
+const seasonContexts = document.querySelectorAll('.season-context');
 const editorialLead = document.querySelector('#editorial-lead');
 const ranking = document.querySelector('#ranking');
 const rankingRows = document.querySelector('#ranking-rows');
@@ -15,7 +16,6 @@ const main = document.querySelector('main');
 const viewButtons = [...document.querySelectorAll('.mobile-views button')];
 const compactView = window.matchMedia('(width < 68rem)');
 const details = document.querySelector('#details');
-const clubName = document.querySelector('#club-name');
 const detailTitle = document.querySelector('#detail-title');
 const highlights = document.querySelector('#highlights');
 const highlightRows = document.querySelector('#highlight-rows');
@@ -51,7 +51,7 @@ function fixtureLabel({ home, away, score }) {
   return `${names(home)} ${score[0]} × ${score[1]} ${names(away)}`;
 }
 
-const showTimeline = createTimeline(timelinePanel, ({ game, number, balance }) => [
+const showTimeline = createTimeline(timelinePanel, compactView, balanceLabel, ({ game, number, balance }) => [
   `Jogo ${number} · ${fixtureLabel(game.fixture)}`,
   `${game.fixture.date.split('-').slice(1).reverse().join('/')} · ${game.venue === 'casa' ? 'Casa' : 'Fora'} · Odd ${decimal.format(game.odd)}`,
   `Saldo acumulado ${balanceLabel(balance)}`,
@@ -160,7 +160,10 @@ function matchRow(game, label, showWinChance = false) {
   fixture.className = 'fixture';
   const matchMeta = document.createElement('small');
   matchMeta.className = 'match-meta';
-  matchMeta.textContent = `${matchDate} · ${label} · odd ${odd}`;
+  const dateAndOdd = document.createElement('span');
+  dateAndOdd.className = 'date-odd';
+  dateAndOdd.textContent = `${matchDate} · Odd ${odd}`;
+  matchMeta.append(dateAndOdd, label);
   fixture.append(matchMeta);
   cell(row, label).className = 'match-extra';
   cell(row, odd).className = 'match-extra';
@@ -168,7 +171,7 @@ function matchRow(game, label, showWinChance = false) {
   index.className = 'surprise-index';
   const resultChance = document.createElement('small');
   const outcome = score[0] === score[1] ? 'Empate' : game.won ? 'Vitória' : 'Derrota';
-  resultChance.textContent = `${outcome} · ${percent.format(game.resultProbability)} de chance`;
+  resultChance.textContent = `${outcome} · ${percent.format(game.resultProbability)}`;
   index.append(resultChance);
   if (showWinChance) {
     const favoriteChance = document.createElement('small');
@@ -192,7 +195,7 @@ function renderHighlights(games) {
 }
 
 function renderDetails(games, club) {
-  clubName.textContent = names(club.name);
+  detailTitle.textContent = names(club.name);
   document.querySelector('#club-summary').textContent =
     `${club.wins} vitórias em ${club.games} jogos · ${decimal.format(club.expected)} esperadas · saldo ${balanceLabel(club.balance)}`;
   const filter = controls.matchFilter.value;
@@ -305,6 +308,7 @@ async function loadSeason() {
   ranking.hidden = true;
   details.hidden = true;
   highlights.hidden = true;
+  status.classList.remove('visually-hidden');
   status.textContent = `Carregando ${season}…`;
   delete editorialLead.dataset.scope;
   editorialLead.textContent = 'Veja quais clubes ficaram acima ou abaixo das expectativas do mercado.';
@@ -312,10 +316,16 @@ async function loadSeason() {
     if (!cache.has(season)) cache.set(season, teamGames(await loadJson(season)));
     if (request !== state.request) return;
     state.games = cache.get(season);
-    status.textContent = `${state.games.length / 2} partidas na base de ${season}`;
+    const count = `${state.games.length / 2} partidas na base de ${season}.`;
+    for (const context of seasonContexts) context.textContent = count;
+    status.classList.add('visually-hidden');
+    status.textContent = count;
     render();
   } catch {
-    if (request === state.request) status.textContent = 'Não foi possível carregar a temporada. Atualize a página e tente novamente.';
+    if (request === state.request) {
+      status.classList.remove('visually-hidden');
+      status.textContent = 'Não foi possível carregar a temporada. Atualize a página e tente novamente.';
+    }
   }
 }
 

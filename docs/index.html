@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Compare os clubes do Brasileirão com as odds de fechamento e explore os jogos que explicam os rankings.">
   <title>Brasileirão Odds · Surpresas e decepções</title>
-  <link rel="stylesheet" href="./styles.css?v=tempo">
-  <script type="module" src="./app.js?v=tempo"></script>
+  <link rel="stylesheet" href="./styles.css?v=interface">
+  <script type="module" src="./app.js?v=interface"></script>
 </head>
 <body>
   <header class="masthead">
@@ -18,7 +18,7 @@
   </header>
 
   <main class="wrap" data-mobile-view="ranking">
-    <div class="filters" aria-label="Filtros do ranking">
+    <div class="filters" role="group" aria-label="Filtros de temporada e mando">
       <label>Temporada
         <select id="season" disabled></select>
       </label>
@@ -29,11 +29,6 @@
           <option value="fora">Fora</option>
         </select>
       </label>
-      <fieldset>
-        <legend>Ranking</legend>
-        <label class="segment"><input type="radio" name="ranking" value="surpresas" checked><span>Surpresas</span></label>
-        <label class="segment"><input type="radio" name="ranking" value="decepcoes"><span>Decepções</span></label>
-      </fieldset>
     </div>
 
     <div class="mobile-views" role="group" aria-label="Visualização">
@@ -45,7 +40,12 @@
       <section id="ranking" class="panel" aria-labelledby="ranking-title" hidden>
         <div class="panel-heading">
           <h2 id="ranking-title">Ranking de surpresas</h2>
-          <p>Vitórias reais menos vitórias esperadas.</p>
+          <p>Vitórias reais menos vitórias esperadas. <span class="season-context"></span></p>
+          <fieldset class="ranking-mode">
+            <legend class="visually-hidden">Ordenação do ranking</legend>
+            <label class="segment"><input type="radio" name="ranking" value="surpresas" checked><span>Surpresas</span></label>
+            <label class="segment"><input type="radio" name="ranking" value="decepcoes"><span>Decepções</span></label>
+          </fieldset>
         </div>
         <div class="scroll-table" tabindex="0" role="region" aria-label="Tabela de classificação">
           <table>
@@ -60,7 +60,7 @@
       <section id="highlights" class="panel highlights" aria-labelledby="highlights-title" hidden>
         <div class="panel-heading">
           <h2 id="highlights-title">Jogos mais surpreendentes</h2>
-          <p>As cinco partidas com maior índice no recorte de temporada e mando.</p>
+          <p>As cinco partidas com maior índice no recorte de temporada e mando. <span class="season-context"></span></p>
         </div>
         <div class="scroll-table" tabindex="0" role="region" aria-label="Partidas mais surpreendentes">
           <table>
@@ -75,7 +75,10 @@
       <section id="details" class="panel detail" aria-labelledby="detail-title" hidden>
         <div class="panel-heading">
           <div class="detail-heading">
-            <h2 id="detail-title" tabindex="-1">Detalhamento <span id="club-name"></span></h2>
+            <div>
+              <p class="detail-kicker">Detalhamento</p>
+              <h2 id="detail-title" tabindex="-1"></h2>
+            </div>
             <button id="close-details" type="button">Fechar</button>
           </div>
           <p id="club-summary"></p>
@@ -101,15 +104,22 @@
           </table>
         </div>
         <section id="team-timeline" class="timeline" aria-labelledby="timeline-title" hidden>
-          <h3 id="timeline-title">Saldo acumulado de vitórias</h3>
+          <div class="timeline-heading">
+            <h3 id="timeline-title">Saldo acumulado de vitórias</h3>
+            <p class="timeline-total" hidden>Saldo final <strong></strong></p>
+          </div>
           <p id="timeline-help">Passe o mouse, toque no gráfico ou use as setas do teclado para ver cada partida.</p>
-          <div class="timeline-plot" tabindex="0" role="group" aria-label="Evolução do saldo de vitórias" aria-describedby="timeline-help">
-            <svg aria-hidden="true"></svg>
-            <div class="timeline-tooltip" aria-hidden="true" hidden>
-              <strong></strong>
-              <span></span>
-              <span></span>
-              <span></span>
+          <div class="timeline-chart">
+            <div class="timeline-plot" tabindex="0" role="group" aria-label="Evolução do saldo de vitórias" aria-describedby="timeline-help">
+              <svg aria-hidden="true"></svg>
+            </div>
+            <div class="timeline-readout" aria-hidden="true">
+              <div class="timeline-tooltip" hidden>
+                <strong></strong>
+                <span></span>
+                <span></span>
+                <span></span>
+              </div>
             </div>
           </div>
           <p class="visually-hidden" aria-live="polite"></p>
