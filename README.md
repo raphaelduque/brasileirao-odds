@@ -5,9 +5,8 @@ Projeto de engenharia de dados e análise das odds médias de fechamento do Camp
 ## Pipeline na AWS
 
 ```text
-Football-Data.co.uk → Glue → S3 (CSV bruto e Parquet validado) → Athena
-                         ↑
-             EventBridge Scheduler → Step Functions
+EventBridge Scheduler → Step Functions → Glue
+Football-Data.co.uk → Glue → S3 (CSV bruto e Parquet validado) → Athena → JSON → GitHub Pages
 ```
 
 | Arquivo | Função |
@@ -16,6 +15,7 @@ Football-Data.co.uk → Glue → S3 (CSV bruto e Parquet validado) → Athena
 | `ingest.py` | Download, validação, comparação com a versão anterior e publicação do Parquet. |
 | `team_matches.sql` | Probabilidades ajustadas, resultados e lucro simulado por equipe e jogo. |
 | `rankings.sql` | Rankings por temporada e mando, zebras e tropeços do favorito. |
+| `export_site.py` | Consulta as partidas validadas no Athena e gera os arquivos do site. |
 | `deploy.ps1` | Provisionamento, primeira carga e verificações no Athena. |
 
 ## Dados e consultas
@@ -55,20 +55,20 @@ O repositório guarda código, documentação e os extratos usados pelo site. O 
 
 ## Explorador no GitHub Pages
 
-A pasta `docs/` contém o site. O navegador lê o JSON da temporada selecionada e calcula os rankings pelo saldo de vitórias, seguindo as mesmas regras das views do Athena. Os filtros de mando e clube funcionam no navegador. Os detalhes mostram as odds médias de fechamento, os placares, as probabilidades ajustadas e um índice de surpresa de 0 a 100. O índice é `100 × (1 − probabilidade ajustada do resultado ocorrido)`, considerando vitória, empate ou derrota.
+A pasta `docs/` contém o site. O exportador consulta `brasileirao_odds.matches` no Athena e gera um JSON por temporada, com os placares e as odds médias de fechamento do Parquet validado. O arquivo `docs/data/provenance.json` registra a origem, a data da exportação e as contagens. O navegador lê o JSON da temporada selecionada e calcula os rankings pelo saldo de vitórias, seguindo as mesmas regras das views do Athena. Os filtros de mando e clube funcionam no navegador. O índice de surpresa por partida é `100 × (1 − probabilidade ajustada do resultado ocorrido)`, considerando vitória, empate ou derrota.
 
 Ao lado do ranking, o site mostra até cinco partidas com maior índice no recorte, considerando vitórias e tropeços de favoritos. Na visão geral, cada partida aparece uma vez. Quando a vitória de um clube coincide com o tropeço do outro, a tabela destaca o vencedor.
 
 No detalhamento de um clube, a opção **Linha do Tempo** acumula o saldo de vitórias a cada jogo. O número de cada jogo segue a ordem cronológica da temporada e é preservado nos filtros de mando. Passe sobre um ponto ou selecione-o para ver o placar, a odd e o índice de surpresa daquela partida.
 
-Para atualizar o recorte publicado, execute os comandos na raiz do repositório. O exportador reutiliza as validações do pipeline e aceita um CSV salvo com `--input BRA.csv` para reproduzir um recorte anterior.
+Para atualizar o recorte publicado, aguarde uma carga validada na AWS e execute os comandos na raiz do repositório. O perfil do AWS CLI precisa consultar o workgroup e ler os resultados da consulta. Use `--aws-cli` se o executável estiver fora do PATH.
 
 ```powershell
-python export_site.py
+python export_site.py --profile meu-perfil-aws --region us-east-2
 python -m http.server 8000 --directory docs
 ```
 
-Abra `http://localhost:8000/` para conferir a página. O GitHub Pages publica a pasta `/docs` da branch `main` quando uma atualização é enviada ao GitHub. Atualizar a base na AWS e atualizar os arquivos do site são operações independentes.
+Abra `http://localhost:8000/` para conferir a página. Revise as contagens do exportador e envie as alterações de `docs/data/` à branch `main` para publicar. A carga na AWS é semanal, e a exportação para o GitHub Pages é disparada manualmente.
 
 ## Implantação
 
